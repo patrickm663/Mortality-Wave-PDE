@@ -1,0 +1,24 @@
+# Local Julia manifest (contains machine-specific paths on Termux)
+Manifest.toml
+
+# Raw HMD CSV downloads (reproduced via scripts/fetch_hmd_multi.py)
+data/*.csv
+!data/hmd_cohort_summary.csv
+
+# Logs, caches, scratch
+logs/
+.scratch/
+__pycache__/
+*.pyc
+.DS_Store
+
+# LaTeX auxiliary files
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+paper/*.toc
