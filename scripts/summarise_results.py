@@ -12,8 +12,11 @@ RES_DIR = ROOT / "results"
 MODELS = [
     "Naive-Last",
     "LC-Full",
+    "LC-Full-JO",
     "LC-Recent",
+    "LC-Recent-JO",
     "Li-Lee",
+    "Li-Lee-JO",
     "BlackBox-MLP",
     "MP-EmbedNet",
     "LG-AutoRegNet",
@@ -159,7 +162,7 @@ def main() -> None:
         w.writeheader()
         w.writerows(by_sex)
 
-    # Paired tests across 42 populations comparing Wave-PDE-Global against all 7 baselines
+    # Paired tests across 42 populations comparing Wave-PDE-Global against every other model (one Holm family)
     gl_map = {(r["country"], r["sex"]): r["log_rmse"] for r in rows if r["model"] == "Wave-PDE-Global"}
     keys = sorted(gl_map.keys())
     paired = []

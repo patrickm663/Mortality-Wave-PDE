@@ -247,7 +247,7 @@ def make_fig3() -> None:
 
 
 def make_fig4() -> None:
-    """Fig 4: (a) 8-model holdout log-RMSE across 42 pops, (b) 42-pop profile likelihood v0_c."""
+    """Fig 4: (a) holdout log-RMSE by model across 42 pops, (b) 42-pop profile likelihood v0_c."""
     overall = load_csv(RES_DIR / "summary_overall.csv")
     prof = load_csv(RES_DIR / "profile_identifiability.csv")
 
@@ -274,13 +274,17 @@ def make_fig4() -> None:
         else:
             colors.append(SLATE)
 
-    ax.barh(y_pos, meds, color=colors, height=0.64, alpha=0.9)
+    bars = ax.barh(y_pos, meds, color=colors, height=0.64, alpha=0.9)
+    for bar, r in zip(bars, overall_s):
+        if r["model"].endswith("-JO"):  # jump-off variants of the factor models
+            bar.set_hatch("////")
+            bar.set_edgecolor("white")
     ax.errorbar(meds, y_pos, xerr=[lo_e, hi_e], fmt="none", ecolor="#222222", elinewidth=1.1, capsize=2.6)
     ax.set_yticks(y_pos)
     ax.set_yticklabels([r["model"] for r in overall_s], fontsize=8.0)
     ax.invert_yaxis()
     ax.set_xlabel("Median holdout log-RMSE (2001–2016, ages 0–99)")
-    ax.set_title("(a) 10-Model Holdout Accuracy ($N = 42$ Populations)")
+    ax.set_title(f"(a) {len(overall_s)}-Model Holdout Accuracy ($N = 42$ Populations)")
     ax.grid(True, axis="x")
     xmax = float(np.max(meds + hi_e))
     ax.set_xlim(0, xmax * 1.38)
@@ -378,6 +382,7 @@ LABEL_OFFSETS = {
     "Wave-PDE-Const": ((-5, 4), "right"),
     "Wave-PDE-UDE": ((5, -9), "left"),
     "Wave-PDE-Global": ((5, -3), "left"),
+    "Li-Lee-JO": ((5, -10), "left"),
 }
 
 
