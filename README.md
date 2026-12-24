@@ -25,11 +25,16 @@ All figures below come directly from [`results/summary_overall.csv`](results/sum
 | `Wave-PDE-Const` | 5.0 | 0.2604 [0.2209, 0.3010] | **0.2894** | **1.88** | 0.78 (-0.60) | 3.04% (-2.72%) | 49 |
 | `Li-Lee` | 211.6 | 0.2672 [0.2429, 0.3316] | 0.3056 | 2.39 | 1.29 (-1.06) | 4.72% (-4.20%) | 478 |
 | `LG-AutoRegNet` | 13.0 | 0.2754 [0.2336, 0.3357] | 0.3289 | 2.66 | 1.23 (-1.22) | 5.72% (-5.72%) | 2,008 |
+| `Li-Lee-JO` | 211.6 | 0.2883 [0.2368, 0.3456] | 0.3185 | 3.17 | 0.85 (-0.76) | 3.10% (-2.95%) | 3,305 |
+| `LC-Full-JO` | 202.0 | 0.2942 [0.2615, 0.3522] | 0.3432 | 3.22 | 0.95 (-0.85) | 3.32% (-3.11%) | 3,723 |
 | `LC-Recent` | 202.0 | 0.2977 [0.2565, 0.3950] | 0.3420 | 3.34 | 1.04 (-0.87) | 3.35% (-2.92%) | 1,669 |
 | `LC-Full` | 202.0 | 0.3100 [0.2500, 0.3512] | 0.3348 | 70.75 | 1.51 (-1.37) | 5.65% (-5.27%) | 1,121 |
+| `LC-Recent-JO` | 202.0 | 0.3225 [0.2564, 0.3765] | 0.3537 | 3.13 | 0.81 (-0.67) | 2.65% (-2.27%) | 4,050 |
 | `MP-EmbedNet` | 23.5 | 0.3389 [0.3032, 0.4056] | 0.3777 | 10.03 | 0.96 (-0.21) | 2.78% (**-0.47%**) | 0 |
 | `Naive-Last` | 0.0 | 0.3686 [0.3355, 0.4238] | 0.4061 | 2.79 | 1.99 (-1.99) | 5.91% (-5.90%) | 3,376 |
 | `BlackBox-MLP` | 33.0 | 0.3974 [0.3622, 0.4422] | 0.4179 | 2.45 | 1.75 (-1.73) | 6.11% (-6.09%) | 0 |
+
+The `-JO` rows are jump-off variants (Lee & Miller, 2001) of the factor models: they start from the observed year-2000 curve, as the PDEs do, and add each model's projected change. Anchoring alone does not close the gap: `Wave-PDE-Global` still beats `LC-Full-JO`, `LC-Recent-JO` and `Li-Lee-JO` on 41, 40 and 35 of 42 populations (Holm-adjusted Wilcoxon $p \le 9.1 \times 10^{-6}$). Jump-off anchoring removes `LC-Full`'s old-age raw-rate blow-up (70.75 → 3.22) but makes `LC-Recent` and `Li-Lee` worse, because the raw 2000 curve's sampling noise is carried through all 16 years (3,305–4,050 adult inversions).
 
 ### Learnt Year-2000 Global Adult Wave-Speed Formulae (STLSQ, ages 40–99)
 
@@ -53,8 +58,11 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 | `Wave-PDE-Const` | 2.1% | 1.6% | 32.8% | 0.3% | 0.2604 |
 | `Li-Lee` | 2.8% | 14.2% | 6.5% | 3.2% | 0.2672 |
 | `LG-AutoRegNet` | 54.1% | 58.3% | 90.2% | 41.5% | 0.2754 |
+| `Li-Lee-JO` | 51.8% | 108.4% | 89.1% | 51.0% | 0.2883 |
+| `LC-Full-JO` | 65.4% | 111.2% | 92.8% | 62.6% | 0.2942 |
 | `LC-Recent` | 22.1% | 33.4% | 18.1% | 31.5% | 0.2977 |
 | `LC-Full` | 7.1% | 18.3% | 8.2% | 10.4% | 0.3100 |
+| `LC-Recent-JO` | 76.3% | 122.1% | 93.3% | 84.6% | 0.3225 |
 | `MP-EmbedNet` | 0.4% | 5.0% | 0.8% | 0.4% | 0.3389 |
 | `Naive-Last` | 60.4% | 105.7% | 92.0% | 55.7% | 0.3686 |
 | `BlackBox-MLP` | 0.3% | <0.1% | 0.4% | 0.2% | 0.3974 |
@@ -70,7 +78,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 ├── Project.toml                         # Portable Julia dependencies (no local paths)
 ├── paper/
 │   ├── mortality_wave_pde.tex           # Self-contained arXiv preprint source
-│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (17 pages)
+│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (18 pages)
 ├── src/
 │   └── MortalityWavePDE.jl              # ADR PDE solver, block-separable grad_g!, SVD & STLSQ
 ├── scripts/
@@ -78,6 +86,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 │   ├── verify_and_synthetic.jl          # Solver/AD verification & synthetic twin recovery
 │   ├── run_hmd_benchmark.jl             # Trains PDE + classical baselines & profile audit
 │   ├── run_richman_baselines.jl         # Controlled MP-EmbedNet & LG-AutoRegNet baselines
+│   ├── run_jumpoff_baselines.jl         # Lee–Miller jump-off variants of LC-Full, LC-Recent & Li-Lee
 │   ├── summarise_results.py             # Builds summary, sex, paired-test & smoothness CSVs
 │   └── make_figures.py                  # Generates the six 300-DPI manuscript figures
 ├── data/
@@ -99,6 +108,7 @@ julia --project=. -e 'using Pkg; Pkg.instantiate()'
 julia --project=. scripts/verify_and_synthetic.jl
 julia --project=. scripts/run_hmd_benchmark.jl
 julia --project=. scripts/run_richman_baselines.jl
+julia --project=. scripts/run_jumpoff_baselines.jl
 
 # 3. Summarise metrics, build figures, and compile the preprint
 python3 scripts/summarise_results.py
