@@ -143,6 +143,98 @@ def summarise_validation(rows: list[dict]) -> list[dict]:
     return out
 
 
+ANCHORED_MODELS = ["Wave-PDE-Global", "Wave-PDE-UDE", "Wave-PDE-Const", "Li-Lee-JO", "LC-Full-JO",
+                   "LC-Recent-JO", "Naive-Last"]
+
+
+def summarise_anchors(rows: list[dict]) -> list[dict]:
+    """Smoothed-anchor experiment: pick each model's anchor on validation, report it on test.
+
+    Reads results/anchor_per_pop.csv (scripts/run_anchor_smoothing.jl). For every
+    anchored model the starting curve with the lowest median validation log-RMSE
+    is selected (ties keep the raw curve) and compared with the raw curve on the
+    2001-2016 holdout. Roughness is reported relative to the observed holdout
+    surface. Paired tests (selected vs raw per model, Wave-PDE-Global with its
+    selected anchor vs Li-Lee, and the raw-anchor Wave-PDE-Global vs the best
+    smoothed-anchor factor model) form one Holm family.
+    """
+    path = RES_DIR / "anchor_per_pop.csv"
+    if not path.exists():
+        return []
+    with path.open("r", encoding="utf-8") as f:
+        ar = list(csv.DictReader(f))
+    for r in ar:
+        for k in ("log_rmse", "e0_mae", "a65_mae_pct", "rough_age_40_99", "rough_age_h1", "rough_age_h16"):
+            r[k] = float(r[k])
+        r["adult_inversions"] = int(r["adult_inversions"])
+    obs = {}
+    with (RES_DIR / "smoothness_metrics.csv").open("r", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["model"] == "Observed":
+                obs[(r["country"], r["sex"])] = r
+    anchors = list(dict.fromkeys(r["anchor"] for r in ar))
+    pick = lambda split, model, anchor: {(r["country"], r["sex"]): r for r in ar
+                                         if r["split"] == split and r["model"] == model and r["anchor"] == anchor}
+    val_rows, summary, comps = [], [], []
+    for m in ANCHORED_MODELS:
+        meds = {a: float(np.median([r["log_rmse"] for r in pick("validation", m, a).values()])) for a in anchors}
+        for a in anchors:
+            val_rows.append({"model": m, "anchor": a, "median_val_log_rmse": meds[a]})
+        best = min(anchors, key=lambda a: (meds[a], a != "raw"))
+        for label, a in (("raw", "raw"), ("selected", best)):
+            t = pick("test", m, a)
+            ks = sorted(t)
+            ratio = lambda col: float(np.median([t[k][col] / float(obs[k][col]) for k in ks]))
+            summary.append({
+                "model": m, "anchor_role": label, "anchor": a,
+                "median_val_log_rmse": meds[a],
+                "median_test_log_rmse": float(np.median([t[k]["log_rmse"] for k in ks])),
+                "mean_test_log_rmse": float(np.mean([t[k]["log_rmse"] for k in ks])),
+                "mean_e0_mae": float(np.mean([t[k]["e0_mae"] for k in ks])),
+                "mean_a65_mae_pct": float(np.mean([t[k]["a65_mae_pct"] for k in ks])),
+                "adult_inversions": int(sum(t[k]["adult_inversions"] for k in ks)),
+                "rough_ratio_40_99": ratio("rough_age_40_99"),
+                "rough_ratio_h1": ratio("rough_age_h1"),
+                "rough_ratio_h16": ratio("rough_age_h16"),
+            })
+        if best != "raw":
+            sel, raw = pick("test", m, best), pick("test", m, "raw")
+            comps.append((f"{m} [{best}] vs {m} [raw]", sel, raw))
+    gl_best = next(r["anchor"] for r in summary if r["model"] == "Wave-PDE-Global" and r["anchor_role"] == "selected")
+    li = {(r["country"], r["sex"]): {"log_rmse": r["log_rmse"]} for r in rows if r["model"] == "Li-Lee"}
+    comps.append((f"Wave-PDE-Global [{gl_best}] vs Li-Lee", pick("test", "Wave-PDE-Global", gl_best), li))
+    # The PDE as published (raw anchor) against the best factor model given its selected smoothed anchor
+    jo_best = min((r for r in summary if r["anchor_role"] == "selected" and r["model"].endswith("-JO")),
+                  key=lambda r: r["median_test_log_rmse"])
+    comps.append((f"Wave-PDE-Global [raw] vs {jo_best['model']} [{jo_best['anchor']}]",
+                  pick("test", "Wave-PDE-Global", "raw"), pick("test", jo_best["model"], jo_best["anchor"])))
+    tests = []
+    for name, a_map, b_map in comps:
+        ks = sorted(a_map)
+        d = np.array([a_map[k]["log_rmse"] - b_map[k]["log_rmse"] for k in ks])
+        wins, losses = int(np.sum(d < 0)), int(np.sum(d > 0))
+        nz = wins + losses
+        tests.append({"comparison": name, "median_diff_rmse": float(np.median(d)), "mean_diff_rmse": float(np.mean(d)),
+                      "wins": wins, "losses": losses,
+                      "wilcoxon_p": float(stats.wilcoxon(d).pvalue) if nz > 0 else 1.0})
+    for rec, adj in zip(tests, holm_adjust([t["wilcoxon_p"] for t in tests])):
+        rec["wilcoxon_p_holm"] = adj
+    for name, recs in (("anchor_validation.csv", val_rows), ("anchor_summary.csv", summary), ("anchor_paired_tests.csv", tests)):
+        with (RES_DIR / name).open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(recs[0].keys()), lineterminator="\n")
+            w.writeheader()
+            w.writerows(recs)
+    print("\n=== SMOOTHED ANCHORS (selected on 1991-2000, scored on 2001-2016) ===")
+    for r in summary:
+        print(f"  {r['model']:16s} {r['anchor_role']:8s} {r['anchor']:11s} | val={r['median_val_log_rmse']:.4f} | "
+              f"test med={r['median_test_log_rmse']:.4f} mean={r['mean_test_log_rmse']:.4f} | e0={r['mean_e0_mae']:.2f} "
+              f"a65={r['mean_a65_mae_pct']:.2f}% | inv={r['adult_inversions']:5d} | rough h1={r['rough_ratio_h1']:.3f} "
+              f"h16={r['rough_ratio_h16']:.4f} 40-99={r['rough_ratio_40_99']:.4f}")
+    for t in tests:
+        print(f"  {t['comparison']:48s} | med={t['median_diff_rmse']:+.4f} | wins={t['wins']}/42 | p_W(H)={t['wilcoxon_p_holm']:.4g}")
+    return summary
+
+
 SMOOTH_METRICS = ["rough_age", "rough_age_2_39", "rough_age_40_99", "rough_age_h1", "rough_age_h16",
                   "rough_time"]
 
@@ -277,6 +369,7 @@ def main() -> None:
         )
     summarise_smoothness()
     summarise_validation(rows)
+    summarise_anchors(rows)
 
 
 if __name__ == "__main__":
