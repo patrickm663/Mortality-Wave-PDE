@@ -45,6 +45,10 @@ sindy_io = open(joinpath(RES_DIR, "sindy_wave_laws.csv"), "w")
 println(sindy_io, "sex,candidate,k_terms,c_const,c_x,c_x2,c_gauss65,r2,rmse,bic")
 
 prof_io = open(joinpath(RES_DIR, "profile_identifiability.csv"), "w")
+smooth_io = open(joinpath(RES_DIR, "smoothness_metrics.csv"), "w")
+println(smooth_io, SMOOTHNESS_HEADER)
+curve_io = open(joinpath(RES_DIR, "forecast_age_curves.csv"), "w")
+println(curve_io, AGE_CURVE_HEADER)
 println(prof_io, "country,sex,grid_idx,v0_fixed,loss,delta_loss,classification")
 
 # Accumulators for age-band metrics across all 42 populations
@@ -177,6 +181,8 @@ for (sex, M_raw_all, U_all) in [("Female", Mf_raw, Uf), ("Male", Mm_raw, Um)]
 
         # Case-study historical observed e0/a65 (1990..2000)
         is_case = (code, sex) in CASE_STUDIES
+        println(smooth_io, smoothness_line(code, sex, "Observed", U_te))
+        is_case && foreach(l -> println(curve_io, l), age_curve_lines(code, sex, "Observed", U_te))
         if is_case
             for k in 41:51
                 lm = compute_life_metrics_0_99(exp.(U_all[:, k, c]))
@@ -200,6 +206,8 @@ for (sex, M_raw_all, U_all) in [("Female", Mf_raw, Uf), ("Male", Mm_raw, Um)]
 
         for (mname, npe, Up, rtms, bstep) in specs
             Mp = exp.(Up)
+            println(smooth_io, smoothness_line(code, sex, mname, Up))
+            is_case && foreach(l -> println(curve_io, l), age_curve_lines(code, sex, mname, Up))
             log_err = Up .- U_te
             log_rmse = sqrt(mean(abs2, log_err))
             rw_mse_1e4 = 1e4 * mean(abs2, Mp .- M_te_raw)
@@ -279,6 +287,8 @@ close(gw_io)
 close(cm_io)
 close(sindy_io)
 close(prof_io)
+close(smooth_io)
+close(curve_io)
 
 # Write age-band summary CSV
 open(joinpath(RES_DIR, "age_band_metrics.csv"), "w") do io

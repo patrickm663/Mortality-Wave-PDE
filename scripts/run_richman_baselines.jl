@@ -514,6 +514,8 @@ ms_l = (time_ns() - t0) / 1e6 / (2 * N_C)
 new_models = Set(["MP-EmbedNet", "LG-AutoRegNet"])
 new_metric_lines = String[]
 new_case_lines = String[]
+new_smooth_lines = String[]
+new_curve_lines = String[]
 
 band_sse_u = Dict((b[1], m) => 0.0 for b in AGE_BANDS, m in new_models)
 band_sse_m = Dict((b[1], m) => 0.0 for b in AGE_BANDS, m in new_models)
@@ -543,6 +545,8 @@ for (s_id, sex, g_val, M_raw_all, U_all) in ((1, "Female", 0.0, Mf_raw, Uf), (2,
         )
             Mp = exp.(Up)
             log_err = Up .- U_te
+            push!(new_smooth_lines, smoothness_line(code, sex, mname, Up))
+            is_case && append!(new_curve_lines, age_curve_lines(code, sex, mname, Up))
             log_rmse = sqrt(mean(abs2, log_err))
             rw_mse_1e4 = 1e4 * mean(abs2, Mp .- M_te_raw)
             nz_mask = M_te_raw .> 0.0
@@ -581,6 +585,11 @@ end
 merge_csv(joinpath(RES_DIR, "per_pop_metrics.csv"), 3, new_models, new_metric_lines)
 # 2. case_study_curves.csv (col 4 = model)
 merge_csv(joinpath(RES_DIR, "case_study_curves.csv"), 4, new_models, new_case_lines)
+# 2b. smoothness_metrics.csv (col 3 = model) and forecast_age_curves.csv (col 4 = model)
+merge_csv(joinpath(RES_DIR, "smoothness_metrics.csv"), 3, new_models, new_smooth_lines;
+          header=SMOOTHNESS_HEADER)
+merge_csv(joinpath(RES_DIR, "forecast_age_curves.csv"), 4, new_models, new_curve_lines;
+          header=AGE_CURVE_HEADER)
 # 3. age_band_metrics.csv (col 2 = model)
 new_band_lines = String[]
 for (blbl, _) in AGE_BANDS

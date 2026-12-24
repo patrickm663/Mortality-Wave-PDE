@@ -9,6 +9,7 @@ using Optimization
 using OptimizationOptimisers
 using OptimizationOptimJL
 using OrdinaryDiffEqTsit5
+using Printf
 using Random
 using SciMLBase
 using Statistics
@@ -21,7 +22,8 @@ export fit_lee_carter, fit_li_lee, fit_blackbox_mlp
 export fit_wave_const, fit_wave_age_ude, fit_wave_ude, fit_wave_global
 export global_wave_field, compute_life_metrics_0_99, count_adult_inversions
 export sindy_wave_basis, fit_stlsq_wave, compare_wave_candidates
-export merge_csv
+export merge_csv, roughness, smoothness_line, age_curve_lines
+export SMOOTHNESS_HEADER, AGE_CURVE_HEADER
 
 const COUNTRIES = [
     "AUS", "AUT", "BEL", "BGR", "CAN", "CHE", "CZE",
@@ -823,6 +825,46 @@ function compare_wave_candidates(ages::AbstractVector{<:Real}, y::Vector{Float64
         end
     end
     return rows
+end
+
+
+"""
+    roughness(U; dims=1)
+
+Mean squared second difference of the log-rate surface `U` (ages x years) along
+`dims`: `dims=1` measures how wiggly each age profile is, `dims=2` how jumpy each
+age's trajectory is from year to year. Zero for profiles linear in age (or time).
+"""
+function roughness(U::AbstractMatrix; dims::Int=1)
+    d2 = diff(diff(U; dims=dims); dims=dims)
+    return mean(abs2, d2)
+end
+
+const SMOOTHNESS_HEADER = "country,sex,model,rough_age,rough_age_2_39,rough_age_40_99,rough_age_h1,rough_age_h16,rough_time"
+const AGE_CURVE_HEADER = "country,sex,year,model,age,u_log"
+
+"""
+    smoothness_line(code, sex, model, U)
+
+CSV row of roughness metrics for one population x model forecast surface `U`
+(ages 0-99 x forecast years). Age-direction metrics start at age 2 so that the
+genuine infant cliff (the age 0 -> 1 drop) is not counted as roughness:
+`rough_age` (ages 2-99, all horizons), `rough_age_2_39`, `rough_age_40_99`,
+`rough_age_h1` / `rough_age_h16` (ages 2-99 at the first / last horizon) and
+`rough_time` (year-to-year, all ages).
+"""
+function smoothness_line(code, sex, model, U::AbstractMatrix)
+    A = U[3:100, :]  # ages 2-99
+    return @sprintf("%s,%s,%s,%.6e,%.6e,%.6e,%.6e,%.6e,%.6e", code, sex, model,
+                    roughness(A; dims=1), roughness(U[3:40, :]; dims=1),
+                    roughness(U[41:100, :]; dims=1), roughness(A[:, 1:1]; dims=1),
+                    roughness(A[:, end:end]; dims=1), roughness(U; dims=2))
+end
+
+"""CSV rows (one per age and forecast year) of the log-rate surface `U` starting at `year0 + 1`."""
+function age_curve_lines(code, sex, model, U::AbstractMatrix; year0::Int=2000)
+    return [@sprintf("%s,%s,%d,%s,%d,%.5f", code, sex, year0 + h, model, AGES[a], U[a, h])
+            for h in axes(U, 2) for a in axes(U, 1)]
 end
 
 """
