@@ -95,7 +95,7 @@
 \textbf{Abstract.}\quad
 Classical factor models and multi-population neural networks forecast mortality without encoding the transport coupling temporal decline to the local age slope of senescence. We formulate full-lifespan human mortality (ages $0$--$99$) as a one-dimensional advection--diffusion--reaction (ADR) partial differential equation combining an adult Gompertz travelling wave, age-axis diffusion, and an exponential early-life sink. Pooling $21$ Human Mortality Database (HMD) countries per sex ($42$ populations, $281{,}400$ cells), \texttt{Wave-PDE-Global} pairs one shared $20$-parameter neural field with four country-specific scalars---$5.0$ effective parameters per population, over $40\times$ fewer than Lee--Carter or Li--Lee.
 
-Evaluated on $2001$--$2016$ ($67{,}200$ cells; trained $1950$--$2000$) against classical baselines and two controlled Richman-lineage adaptations (\texttt{MP-EmbedNet}, $23.5$/pop; \texttt{LG-AutoRegNet}, $13.0$/pop), \texttt{Wave-PDE-Global} attains the lowest median log-RMSE ($0.2513$). It significantly outperforms \texttt{BlackBox-MLP} ($0.3974$, $40/42$ wins), \texttt{Naive-Last} ($0.3686$, $41/42$), \texttt{MP-EmbedNet} ($0.3389$, $40/42$), \texttt{LC-Full} ($0.3100$, $34/42$), \texttt{LC-Recent} ($0.2977$, $34/42$), and \texttt{LG-AutoRegNet} ($0.2754$, $33/42$; Holm-adjusted Wilcoxon $p \le 1.35 \times 10^{-4}$), and matches \texttt{Li-Lee} ($0.2672$, $p = 0.227$). It achieves $0.68$\,yr $e_0$ MAE (bias $-0.14$) and $2.41\%$ age-$65$ annuity ($a_{65}$, $i=3\%$) mispricing (bias $-0.69\%$) with $24/39{,}648$ adult inversions; \texttt{MP-EmbedNet} shows the lowest signed $a_{65}$ bias ($-0.47\%$, zero inversions) and \texttt{Wave-PDE-Const} leads raw rate MSE ($1.88$ versus $2.70$ and $70.75$ for \texttt{LC-Full}). Sparse regression recovers exact concave quadratic adult wave speeds ($R^2=1.000$), with $34/42$ ($81.0\%$) interior profile-likelihood minima.
+Evaluated on $2001$--$2016$ ($67{,}200$ cells; trained $1950$--$2000$) against classical baselines and two controlled Richman-lineage adaptations (\texttt{MP-EmbedNet}, $23.5$/pop; \texttt{LG-AutoRegNet}, $13.0$/pop), \texttt{Wave-PDE-Global} attains the lowest median log-RMSE ($0.2513$). It significantly outperforms \texttt{BlackBox-MLP} ($0.3974$, $40/42$ wins), \texttt{Naive-Last} ($0.3686$, $41/42$), \texttt{MP-EmbedNet} ($0.3389$, $40/42$), \texttt{LC-Full} ($0.3100$, $34/42$), \texttt{LC-Recent} ($0.2977$, $34/42$), and \texttt{LG-AutoRegNet} ($0.2754$, $33/42$; Holm-adjusted Wilcoxon $p \le 1.35 \times 10^{-4}$), and matches \texttt{Li-Lee} ($0.2672$, $p = 0.227$). It achieves $0.68$\,yr $e_0$ MAE (bias $-0.14$) and $2.41\%$ age-$65$ annuity ($a_{65}$, $i=3\%$) mispricing (bias $-0.69\%$) with $24/39{,}648$ adult inversions; \texttt{MP-EmbedNet} shows the lowest signed $a_{65}$ bias ($-0.47\%$, zero inversions) and \texttt{Wave-PDE-Const} leads raw rate MSE ($1.88$ versus $2.70$ and $70.75$ for \texttt{LC-Full}). Sparse regression recovers exact concave quadratic adult wave speeds ($R^2=1.000$), with $34/42$ ($81.0\%$) interior profile-likelihood minima. At adult ages the PDE forecasts are $9$--$20\times$ smoother than \texttt{Li-Lee}, but they inherit sampling noise from the valuation-date curve at short horizons, which age diffusion removes within the $16$-year holdout.
 
 \vspace{4pt}
 \textbf{Keywords:} Mortality Forecasting $\cdot$ Advection--Diffusion--Reaction PDE $\cdot$ Universal Differential Equations $\cdot$ Multi-Population Deep Learning $\cdot$ Annuity Valuation $\cdot$ Human Mortality Database $\cdot$ Solvency II
@@ -391,6 +391,56 @@ Model & \multicolumn{3}{c}{Female ($n = 21$ countries)} & \multicolumn{3}{c}{Mal
 \bottomrule
 \end{tabular}}
 \end{table}
+
+\subsection{Forecast Age Profiles and Smoothness}
+\label{sec:smoothness}
+
+Cellwise accuracy metrics average over ages and years and say little about the shape of each forecast curve, yet pricing and reserving need age profiles that are smooth as well as accurate. We therefore measure roughness as the mean squared second difference of the forecast log-rate surface along age, $R = \overline{(\Delta_x^2 \hat{u}_{x,t})^2}$, over ages $2$--$99$ so that the genuine drop between ages $0$ and $1$ is not counted as roughness. We report it separately for ages $2$--$39$ and $40$--$99$, and at the first ($h = 1$) and last ($h = 16$) forecast years. Table~\ref{tab:smoothness} gives each model's median ratio to the roughness of the observed holdout surface of the same population. Because observed rates carry finite-exposure sampling noise, a ratio below $100\%$ means that a forecast is smoother than the raw data, not that it is more accurate: Figure~\ref{fig:smoothness}(b) shows that the smoothest forecasts include some of the least accurate.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Forecast roughness relative to the observed holdout surface (median over $N = 42$ populations, $2001$--$2016$). Roughness is the mean squared second age-difference of $\hat{u}_{x,t} = \ln \hat{m}_{x,t}$ over the stated ages; the horizon columns use ages $2$--$99$ at $h = 1$ ($2001$) and $h = 16$ ($2016$). Observed rates include sampling noise, so values below $100\%$ indicate smoother-than-data forecasts rather than better ones. Median log-RMSE from Table~\ref{tab:overall} is repeated for reference.}
+\label{tab:smoothness}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & Ages 2--39 & Ages 40--99 & $h = 1$ & $h = 16$ & Med.\ log-RMSE \\
+ & (\% obs.) & (\% obs.) & (\% obs.) & (\% obs.) & \\
+\midrule
+\texttt{Wave-PDE-Global}     &    2.2 &    0.7 &   28.3 &    0.3 & 0.2513 \\
+\texttt{Wave-PDE-UDE}        &    2.2 &    1.4 &   30.7 &    0.3 & 0.2589 \\
+\texttt{Wave-PDE-Const}      &    2.1 &    1.6 &   32.8 &    0.3 & 0.2604 \\
+\texttt{Li-Lee}              &    2.8 &   14.2 &    6.5 &    3.2 & 0.2672 \\
+\texttt{LG-AutoRegNet}       &   54.1 &   58.3 &   90.2 &   41.5 & 0.2754 \\
+\texttt{LC-Recent}           &   22.1 &   33.4 &   18.1 &   31.5 & 0.2977 \\
+\texttt{LC-Full}             &    7.1 &   18.3 &    8.2 &   10.4 & 0.3100 \\
+\texttt{MP-EmbedNet}         &    0.4 &    5.0 &    0.8 &    0.4 & 0.3389 \\
+\texttt{Naive-Last}          &   60.4 &  105.7 &   92.0 &   55.7 & 0.3686 \\
+\texttt{BlackBox-MLP}        &    0.3 & $<0.1$ &    0.4 &    0.2 & 0.3974 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At adult ages ($40$--$99$) the three PDE variants produce markedly smooth profiles, at $0.7$--$1.6\%$ of observed roughness against $14.2\%$ for \texttt{Li-Lee}, $18.3$--$33.4\%$ for the Lee--Carter fits and $5.0\%$ for \texttt{MP-EmbedNet}. Only \texttt{BlackBox-MLP} is smoother, and its two-input network is also the least accurate model, which illustrates that smoothness is useful only alongside accuracy.
+
+The smoothness of the PDE forecasts is not uniform across horizons. Every PDE forecast starts from the observed year-$2000$ curve and so inherits that year's sampling noise: at $h = 1$ the PDE profiles retain $28$--$33\%$ of observed roughness, four to five times the $6.5\%$ of \texttt{Li-Lee}, whose loadings are estimated from the whole training history. Age diffusion then damps this noise, and by $h = 16$ the PDE profiles fall to $0.3\%$ of observed roughness, roughly ten times smoother than \texttt{Li-Lee} ($3.2\%$). \texttt{LG-AutoRegNet}, which is also anchored at $2000$ but rolls forward autoregressively without a diffusion term, keeps $90\%$ of observed roughness at $h = 1$ and still $42\%$ at $h = 16$. In time, by contrast, every model produces trajectories that are effectively smooth, so the year-to-year roughness of the observed surface is sampling noise.
+
+Figure~\ref{fig:profiles} shows the mechanism directly. Ireland Male records zero deaths at ages $8$ and $13$ in $2000$, which enter the anchor at the floor $\ln 10^{-6} = -13.8$. \texttt{Wave-PDE-Global} begins $2001$ at $-12.1$ and $-11.8$ at those ages and relaxes by $2016$ to $-10.2$ and $-9.6$ (observed: $-10.5$ and $-9.0$), whereas \texttt{LG-AutoRegNet} stays close to the floor ($-13.4$ and $-13.2$) throughout and \texttt{Li-Lee} is unaffected ($-9.7$ and $-9.4$ in $2001$). Elsewhere the PDE profiles preserve the young-adult accident hump and the adult Gompertz slope. Valuation-date anchoring therefore cuts both ways: it removes the level offsets seen for the unanchored \texttt{MP-EmbedNet} (Figure~\ref{fig:cases}), but it carries anchor-year noise into short-horizon forecasts, most visibly for small populations.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{../plots/fig5_forecast_age_profiles.png}
+\caption{Forecast age profiles $\ln \hat{m}_{x,t}$ for four case-study populations at $h = 1$, $8$ and $16$ ($2001$, $2008$, $2016$), with observed rates as points. The spikes for Ireland Male at ages $8$ and $13$ come from zero-death cells in the year-$2000$ anchor: \texttt{Wave-PDE-Global} diffuses them away over the horizon, whereas \texttt{LG-AutoRegNet} carries them forward.}
+\label{fig:profiles}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{../plots/fig6_forecast_smoothness.png}
+\caption{\textbf{(a)} Median roughness relative to the observed holdout surface by model, for ages $2$--$39$, ages $40$--$99$, and ages $2$--$99$ at $h = 1$ and $h = 16$ (log scale; the dashed line marks the observed data). \textbf{(b)} Median holdout log-RMSE against median age roughness relative to observed.}
+\label{fig:smoothness}
+\end{figure}
 
 % ==============================================================================
 % 7. Global Wave Discovery & Identifiability
