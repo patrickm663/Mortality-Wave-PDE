@@ -15,7 +15,7 @@ using SciMLBase
 using Statistics
 
 export COUNTRIES, AGES, YEARS, N_X, N_T, TRAIN_IDX, TEST_IDX, SHOOT_T0, SHOOT_H
-export W_ADULT, W_DIFF, X_NORM
+export W_ADULT, W_DIFF, X_NORM, V_OFF_DEFAULT, sigmoid_mask
 export load_hmd_multi, x_norm, t_sat, softplus, sigmoid
 export mol_rhs!, solve_wave_pde_tsit5, rk4_wave_rollout
 export fit_lee_carter, fit_li_lee, fit_blackbox_mlp
@@ -52,6 +52,10 @@ const SHOOT_H = 10
 const X_NORM = [x_norm(Float64(x)) for x in AGES]
 const W_ADULT = [sigmoid((Float64(x) - 30.0) / 6.0) for x in AGES]
 const W_DIFF  = [sigmoid((Float64(x) - 5.0) / 2.0) for x in AGES]
+const V_OFF_DEFAULT = -1.40  # global wave-speed prior: v_base = softplus(V_OFF + dv) ~ 0.22 yr/yr
+
+"""Logistic age mask `sigmoid((x - centre) / width)` on ages 0-99 (as used for W_ADULT and W_DIFF)."""
+sigmoid_mask(centre::Real, width::Real) = [sigmoid((Float64(x) - centre) / width) for x in AGES]
 
 function load_hmd_multi(path::AbstractString)
     lines = readlines(path)
@@ -139,10 +143,10 @@ end
     return (v, r)
 end
 
-@inline function global_vr_base(nn, j::Int, t)
+@inline function global_vr_base(nn, j::Int, t; v_off::Float64=V_OFF_DEFAULT)
     dv, dr = mlp2_2(X_NORM[j], t_sat(t), nn)
     # Neutral base: v ~ 0.22 yr/yr, infant sink ~ 0.045 * exp(-x/12)
-    v_glob = min(softplus(-1.40 + dv), 1.0)
+    v_glob = min(softplus(v_off + dv), 1.0)
     r_glob = 0.045 * exp(-Float64(AGES[j]) / 12.0) + 0.03 * dr
     return (v_glob, r_glob)
 end
@@ -282,40 +286,42 @@ end
 
 # Precomputed-table global (v_glob, r_glob) on quarter-year nodes t = 0.25*(m-1)
 # For n_sub = 2 (dt = 0.50, half_dt = 0.25), every RK4 stage lands strictly on an integer node!
-function fill_global_tables!(V_tbl, R_tbl, nn, n_nodes::Int)
+function fill_global_tables!(V_tbl, R_tbl, nn, n_nodes::Int; v_off::Float64=V_OFF_DEFAULT)
     @inbounds for m in 1:n_nodes
         t = 0.25 * Float64(m - 1)
         ts = t_sat(t)
         for j in 1:N_X
             dv, dr = mlp2_2(X_NORM[j], ts, nn)
-            V_tbl[j, m] = min(softplus(-1.40 + dv), 1.0)
+            V_tbl[j, m] = min(softplus(v_off + dv), 1.0)
             R_tbl[j, m] = 0.045 * exp(-Float64(AGES[j]) / 12.0) + 0.03 * dr
         end
     end
     return nothing
 end
 
-@inline function mol_rhs_tbl!(du, u, V_tbl, R_tbl, tidx::Int, alpha_c, beta_c, D_c, r_inf_c)
+@inline function mol_rhs_tbl!(du, u, V_tbl, R_tbl, tidx::Int, alpha_c, beta_c, D_c, r_inf_c,
+                              wa::Vector{Float64}=W_ADULT, wd::Vector{Float64}=W_DIFF)
     @inbounds begin
         v1 = min(alpha_c * V_tbl[1, tidx], 1.0)
         r1 = beta_c * R_tbl[1, tidx] + r_inf_c
-        du[1] = -W_ADULT[1] * v1 * (u[2] - u[1]) - r1
+        du[1] = -wa[1] * v1 * (u[2] - u[1]) - r1
         for j in 2:(N_X - 1)
             vj = min(alpha_c * V_tbl[j, tidx], 1.0)
             rj = beta_c * R_tbl[j, tidx] + r_inf_c
-            du[j] = -W_ADULT[j] * vj * (u[j] - u[j - 1]) +
-                    W_DIFF[j] * D_c * (u[j + 1] - 2.0 * u[j] + u[j - 1]) - rj
+            du[j] = -wa[j] * vj * (u[j] - u[j - 1]) +
+                    wd[j] * D_c * (u[j + 1] - 2.0 * u[j] + u[j - 1]) - rj
         end
         vN = min(alpha_c * V_tbl[N_X, tidx], 1.0)
         rN = beta_c * R_tbl[N_X, tidx] + r_inf_c
-        du[N_X] = -W_ADULT[N_X] * vN * (u[N_X] - u[N_X - 1]) - rN
+        du[N_X] = -wa[N_X] * vN * (u[N_X] - u[N_X - 1]) - rN
     end
     return nothing
 end
 
 function country_shooting_sse(U_all_tr::Array{Float64, 3}, c::Int,
                               alpha_c, beta_c, D_c, r_inf_c,
-                              V_tbl, R_tbl, t0_list, H::Int)
+                              V_tbl, R_tbl, t0_list, H::Int;
+                              adult_mask::Vector{Float64}=W_ADULT, diff_mask::Vector{Float64}=W_DIFF)
     T = typeof(float(alpha_c) + float(beta_c) + float(D_c) + float(r_inf_c) + float(V_tbl[1, 1]))
     dt = 0.50
     half_dt = 0.25
@@ -334,13 +340,13 @@ function country_shooting_sse(U_all_tr::Array{Float64, 3}, c::Int,
         tidx = 4 * (k0 - 1) + 1
         for h in 1:H
             for _ in 1:2 # n_sub = 2 => dt = 0.50
-                mol_rhs_tbl!(k1, u, V_tbl, R_tbl, tidx, alpha_c, beta_c, D_c, r_inf_c)
+                mol_rhs_tbl!(k1, u, V_tbl, R_tbl, tidx, alpha_c, beta_c, D_c, r_inf_c, adult_mask, diff_mask)
                 for j in 1:N_X; tmp[j] = u[j] + half_dt * k1[j]; end
-                mol_rhs_tbl!(k2, tmp, V_tbl, R_tbl, tidx + 1, alpha_c, beta_c, D_c, r_inf_c)
+                mol_rhs_tbl!(k2, tmp, V_tbl, R_tbl, tidx + 1, alpha_c, beta_c, D_c, r_inf_c, adult_mask, diff_mask)
                 for j in 1:N_X; tmp[j] = u[j] + half_dt * k2[j]; end
-                mol_rhs_tbl!(k3, tmp, V_tbl, R_tbl, tidx + 1, alpha_c, beta_c, D_c, r_inf_c)
+                mol_rhs_tbl!(k3, tmp, V_tbl, R_tbl, tidx + 1, alpha_c, beta_c, D_c, r_inf_c, adult_mask, diff_mask)
                 for j in 1:N_X; tmp[j] = u[j] + dt * k3[j]; end
-                mol_rhs_tbl!(k4, tmp, V_tbl, R_tbl, tidx + 2, alpha_c, beta_c, D_c, r_inf_c)
+                mol_rhs_tbl!(k4, tmp, V_tbl, R_tbl, tidx + 2, alpha_c, beta_c, D_c, r_inf_c, adult_mask, diff_mask)
                 for j in 1:N_X
                     u[j] += sixth_dt * (k1[j] + 2.0 * k2[j] + 2.0 * k3[j] + k4[j])
                 end
@@ -359,7 +365,9 @@ end
 # Pooled multi-country global PDE UDE loss + exact block-separable ForwardDiff gradient
 function make_global_loss_and_grad(U_all_tr::Array{Float64, 3};
                                    reg_nn::Float64=1e-4, reg_mult::Float64=1e-4, reg_D::Float64=1e-5,
-                                   t0_list=SHOOT_T0, H::Int=SHOOT_H)
+                                   t0_list=SHOOT_T0, H::Int=SHOOT_H,
+                                   adult_mask::Vector{Float64}=W_ADULT, diff_mask::Vector{Float64}=W_DIFF,
+                                   v_off::Float64=V_OFF_DEFAULT)
     n_c = size(U_all_tr, 3)
     n_win = length(t0_list)
     inv_cnt = 1.0 / (n_c * n_win * H * N_X)
@@ -372,7 +380,7 @@ function make_global_loss_and_grad(U_all_tr::Array{Float64, 3};
         nn = ComponentArray(nn_vec, nn_ax)
         V_tbl = Matrix{T}(undef, N_X, n_nodes)
         R_tbl = Matrix{T}(undef, N_X, n_nodes)
-        fill_global_tables!(V_tbl, R_tbl, nn, n_nodes)
+        fill_global_tables!(V_tbl, R_tbl, nn, n_nodes; v_off=v_off)
         sse = zero(T)
         @inbounds for c in 1:n_c
             off = 4 * (c - 1)
@@ -381,7 +389,8 @@ function make_global_loss_and_grad(U_all_tr::Array{Float64, 3};
             D_c     = diff_coeff(cp_f64[off + 3])
             r_inf_c = cp_f64[off + 4]
             sse += country_shooting_sse(U_all_tr, c, alpha_c, beta_c, D_c, r_inf_c,
-                                        V_tbl, R_tbl, t0_list, H)
+                                        V_tbl, R_tbl, t0_list, H;
+                                        adult_mask=adult_mask, diff_mask=diff_mask)
         end
         nn_pen = reg_nn * sum(abs2, nn_vec)
         return sse * inv_cnt + nn_pen
@@ -392,7 +401,7 @@ function make_global_loss_and_grad(U_all_tr::Array{Float64, 3};
         nn = theta.nn
         V_tbl = Matrix{T}(undef, N_X, n_nodes)
         R_tbl = Matrix{T}(undef, N_X, n_nodes)
-        fill_global_tables!(V_tbl, R_tbl, nn, n_nodes)
+        fill_global_tables!(V_tbl, R_tbl, nn, n_nodes; v_off=v_off)
         sse = zero(T)
         mult_pen = zero(T)
         D_pen = zero(T)
@@ -405,7 +414,8 @@ function make_global_loss_and_grad(U_all_tr::Array{Float64, 3};
             mult_pen += (alpha_c - 1.0)^2 + (beta_c - 1.0)^2
             D_pen += D_c * D_c
             sse += country_shooting_sse(U_all_tr, c, alpha_c, beta_c, D_c, r_inf_c,
-                                        V_tbl, R_tbl, t0_list, H)
+                                        V_tbl, R_tbl, t0_list, H;
+                                        adult_mask=adult_mask, diff_mask=diff_mask)
         end
         nn_pen = reg_nn * (sum(abs2, nn.W1) + sum(abs2, nn.b1) + sum(abs2, nn.W2))
         return sse * inv_cnt + nn_pen + reg_mult * (mult_pen / n_c) + reg_D * (D_pen / n_c)
@@ -422,7 +432,7 @@ function make_global_loss_and_grad(U_all_tr::Array{Float64, 3};
         nn_ca = ComponentArray(nn_f64, nn_ax)
         V_f64 = Matrix{Float64}(undef, N_X, n_nodes)
         R_f64 = Matrix{Float64}(undef, N_X, n_nodes)
-        fill_global_tables!(V_f64, R_f64, nn_ca, n_nodes)
+        fill_global_tables!(V_f64, R_f64, nn_ca, n_nodes; v_off=v_off)
         @inbounds for c in 1:n_c
             off = 4 * (c - 1)
             cp_c = cp_f64[(off + 1):(off + 4)]
@@ -432,7 +442,8 @@ function make_global_loss_and_grad(U_all_tr::Array{Float64, 3};
                 D_c     = diff_coeff(p4[3])
                 r_inf_c = p4[4]
                 sse_c = country_shooting_sse(U_all_tr, c, alpha_c, beta_c, D_c, r_inf_c,
-                                             V_f64, R_f64, t0_list, H)
+                                             V_f64, R_f64, t0_list, H;
+                                             adult_mask=adult_mask, diff_mask=diff_mask)
                 mpen_c = (alpha_c - 1.0)^2 + (beta_c - 1.0)^2
                 return sse_c * inv_cnt + (reg_mult / n_c) * mpen_c + (reg_D / n_c) * D_c * D_c
             end
@@ -585,7 +596,8 @@ function fit_blackbox_mlp(U_train::Matrix{Float64}; rng=MersenneTwister(42), reg
 end
 
 # 4. Wave-PDE-Const (5 params/pop: v0, D, r0, Lr, r_inf)
-function fit_wave_const(U_train::Matrix{Float64}; reg_D=1e-5, t0_list=SHOOT_T0, H=SHOOT_H)
+function fit_wave_const(U_train::Matrix{Float64}; reg_D=1e-5, t0_list=SHOOT_T0, H=SHOOT_H,
+                        adult_mask::Vector{Float64}=W_ADULT, diff_mask::Vector{Float64}=W_DIFF)
     theta0 = ComponentArray(
         v0=[inv_softplus(0.20)],
         D_raw=[inv_sigmoid(0.08 / 0.5)],
@@ -593,10 +605,12 @@ function fit_wave_const(U_train::Matrix{Float64}; reg_D=1e-5, t0_list=SHOOT_T0, 
         Lr_raw=[inv_sigmoid((12.0 - 2.0) / 28.0)],
         r_inf=[0.0],
     )
-    loss = make_multishooting_loss(U_train, vr_const; reg_nn=0.0, reg_D=reg_D, t0_list=t0_list, H=H)
+    loss = make_multishooting_loss(U_train, vr_const; reg_nn=0.0, reg_D=reg_D, t0_list=t0_list, H=H,
+                                   adult_mask=adult_mask, diff_mask=diff_mask)
     u, l, bstep, l0 = two_stage_optimise(loss, theta0; adam_lr=0.05, adam_iters=120, lbfgs_iters=100)
     D = diff_coeff(u.D_raw[1])
-    pred_fn = (u0, t0, t_end_vec) -> solve_wave_pde_tsit5(u0, (t0, Float64(t_end_vec[end])), t_end_vec, D, vr_const, u)
+    pred_fn = (u0, t0, t_end_vec) -> solve_wave_pde_tsit5(u0, (t0, Float64(t_end_vec[end])), t_end_vec, D, vr_const, u;
+                                                           adult_mask=adult_mask, diff_mask=diff_mask)
     return (params=u, v0=min(softplus(u.v0[1]), 1.0), D=D,
             r0=softplus(u.r0[1]), Lr=2.0 + 28.0 * sigmoid(u.Lr_raw[1]), r_inf=u.r_inf[1],
             pred_fn=pred_fn, loss=l, loss0=l0, best_step=bstep)
@@ -640,7 +654,10 @@ end
 # 7. Wave-PDE-Global (104 params across 21 countries = 4.95 eff. params/pop)
 function fit_wave_global(U_all_tr::Array{Float64, 3}; rng=MersenneTwister(42),
                          reg_nn::Float64=1e-4, reg_mult::Float64=1e-4, reg_D::Float64=1e-5,
-                         adam_iters::Int=120, lbfgs_iters::Int=90, nn_scale::Float64=0.05)
+                         adam_iters::Int=120, lbfgs_iters::Int=90, nn_scale::Float64=0.05,
+                         t0_list=SHOOT_T0, H::Int=SHOOT_H,
+                         adult_mask::Vector{Float64}=W_ADULT, diff_mask::Vector{Float64}=W_DIFF,
+                         v_off::Float64=V_OFF_DEFAULT)
     n_c = size(U_all_tr, 3)
     cp0 = zeros(4 * n_c)
     for c in 1:n_c
@@ -652,7 +669,9 @@ function fit_wave_global(U_all_tr::Array{Float64, 3}; rng=MersenneTwister(42),
     end
     nn0 = ComponentArray(W1 = nn_scale .* randn(rng, 8), b1 = zeros(4), W2 = nn_scale .* randn(rng, 8))
     theta0 = ComponentArray(c_params=cp0, nn=nn0)
-    loss_g, grad_g! = make_global_loss_and_grad(U_all_tr; reg_nn=reg_nn, reg_mult=reg_mult, reg_D=reg_D)
+    loss_g, grad_g! = make_global_loss_and_grad(U_all_tr; reg_nn=reg_nn, reg_mult=reg_mult, reg_D=reg_D,
+                                                t0_list=t0_list, H=H, adult_mask=adult_mask,
+                                                diff_mask=diff_mask, v_off=v_off)
     l0 = Float64(loss_g(theta0))
     best_loss = l0
     best_step = 0
@@ -694,10 +713,11 @@ function fit_wave_global(U_all_tr::Array{Float64, 3}; rng=MersenneTwister(42),
             D_c     = diff_coeff(u.c_params[off + 3])
             r_inf_c = u.c_params[off + 4]
             vr_c = (prm, j, t) -> begin
-                vg, rg = global_vr_base(prm, j, t)
+                vg, rg = global_vr_base(prm, j, t; v_off=v_off)
                 return (min(alpha_c * vg, 1.0), beta_c * rg + r_inf_c)
             end
-            out[:, :, c] .= solve_wave_pde_tsit5(U_anchor_mat[:, c], (t0, Float64(t_end_vec[end])), t_end_vec, D_c, vr_c, u.nn)
+            out[:, :, c] .= solve_wave_pde_tsit5(U_anchor_mat[:, c], (t0, Float64(t_end_vec[end])), t_end_vec, D_c, vr_c, u.nn;
+                                                 adult_mask=adult_mask, diff_mask=diff_mask)
         end
         return out
     end
