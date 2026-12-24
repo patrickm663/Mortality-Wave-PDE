@@ -23,7 +23,7 @@ export fit_wave_const, fit_wave_age_ude, fit_wave_ude, fit_wave_global
 export global_wave_field, compute_life_metrics_0_99, count_adult_inversions
 export sindy_wave_basis, fit_stlsq_wave, compare_wave_candidates
 export merge_csv, roughness, smoothness_line, age_curve_lines
-export jump_off, evaluate_forecast, metrics_line
+export jump_off, evaluate_forecast, metrics_line, whittaker_smooth, make_anchor
 export SMOOTHNESS_HEADER, AGE_CURVE_HEADER
 
 const COUNTRIES = [
@@ -863,6 +863,53 @@ function compare_wave_candidates(ages::AbstractVector{<:Real}, y::Vector{Float64
 end
 
 
+
+
+"""
+    whittaker_smooth(y, w, lambda)
+
+Whittaker-Henderson smoother: minimise `sum(w .* (z - y).^2) + lambda * sum(diff(z, 2).^2)`.
+Cells with weight 0 (for example zero-death cells at the log floor) are filled in
+from their neighbours instead of pulling the curve towards the floor.
+"""
+function whittaker_smooth(y::AbstractVector{Float64}, w::AbstractVector{Float64}, lambda::Float64)
+    n = length(y)
+    D = zeros(n - 2, n)
+    for i in 1:(n - 2)
+        D[i, i] = 1.0; D[i, i + 1] = -2.0; D[i, i + 2] = 1.0
+    end
+    return (Diagonal(w) + lambda * (D' * D)) \ (w .* y)
+end
+
+"""
+    make_anchor(U, M_raw, k, method; lambda=10.0)
+
+Starting curve (log rates, ages 0-99) for a forecast from year index `k` of one
+population. `method` is `:raw` (the observed curve), `:avg3` (mean of years
+k-2..k, ignoring zero-death cells), `:wh` (Whittaker-Henderson smoothing of the
+observed curve across ages 2-99) or `:avg3_wh` (both). Ages 0-1 are never
+smoothed, because the infant drop is genuine; zero-death cells get weight 0.
+"""
+function make_anchor(U::AbstractMatrix, M_raw::AbstractMatrix, k::Int, method::Symbol; lambda::Float64=10.0)
+    method === :raw && return U[:, k]
+    if method in (:avg3, :avg3_wh)
+        yrs = (k - 2):k
+        base = similar(U, Float64, N_X)
+        wts = zeros(N_X)
+        for a in 1:N_X
+            ok = [j for j in yrs if M_raw[a, j] > 0.0]
+            base[a] = isempty(ok) ? U[a, k] : mean(U[a, j] for j in ok)
+            wts[a] = isempty(ok) ? 0.0 : 1.0
+        end
+    else
+        base = U[:, k]
+        wts = [M_raw[a, k] > 0.0 ? 1.0 : 0.0 for a in 1:N_X]
+    end
+    method in (:raw, :avg3) && return base
+    out = copy(base)
+    out[3:end] .= whittaker_smooth(base[3:end], wts[3:end], lambda)
+    return out
+end
 
 """
     evaluate_forecast(Up, U_te, M_te_raw)
