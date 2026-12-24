@@ -22,6 +22,29 @@ jobs:
       - name: Run solver, AD, and synthetic recovery checks
         run: julia --project=. scripts/verify_and_synthetic.jl
 
+  reproduce-results:
+    # Re-fit the quick models (9 of 13) from freshly downloaded HMD data and
+    # check every committed per-population metric still reproduces.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Fetch the 21 HMD tables
+        run: |
+          pip install -q numpy
+          python3 scripts/fetch_hmd_multi.py > fetch.log 2>&1 || { tail -n 40 fetch.log; exit 1; }
+          git diff --exit-code data/hmd_cohort_summary.csv
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: "1"
+      - uses: julia-actions/cache@v3
+      - name: Instantiate and precompile Julia environment
+        run: julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+      - name: Re-fit and compare with committed results
+        run: julia --project=. scripts/check_reproducibility.jl
+
   python-and-results:
     runs-on: ubuntu-latest
     steps:
