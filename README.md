@@ -44,6 +44,24 @@ The PDE settings (regularisation, gating masks, wave-speed prior, optimiser budg
 - **Selected:** twice the optimiser iterations for `Wave-PDE-Global`, and an adult-mask width of 4 for `Wave-PDE-Const`.
 - **Holdout:** the validated `Wave-PDE-Global` has median log-RMSE 0.2553 [0.2213, 0.2939] (default 0.2513), but beats the default on 28/42 populations (Holm-adjusted Wilcoxon $p = 0.031$) and cuts $e_0$ MAE from 0.68 to 0.54 years and $a_{65}$ MAE from 2.41% to 2.04%. It stays statistically tied with `Li-Lee` (25/42 wins, $p = 0.050$). The published results are not an artefact of tuning on the holdout ([`results/validation_summary.csv`](results/validation_summary.csv), [`results/validation_paired_tests.csv`](results/validation_paired_tests.csv)).
 
+### Smoothed Forecast Anchors
+
+Every anchored model inherits its starting curve's sampling noise, so nine smoothed starting curves were compared (three-year average, Whittaker–Henderson age smoothing at four strengths, and both combined; zero-death cells get zero weight and ages 0–1 are left alone). Each model's anchor was chosen on the 1991–2000 validation split and then applied once to 2001–2016 ([`results/anchor_summary.csv`](results/anchor_summary.csv), per population in [`results/anchor_per_pop.csv`](results/anchor_per_pop.csv)). Each cell shows raw → selected:
+
+| Model | Selected anchor | Med. log-RMSE | $e_0$ MAE (yr) | Adult inv. | $h=1$ roughness vs observed |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| `Wave-PDE-Global` | `avg3_wh1` | 0.2513 → 0.2563 | 0.68 → 0.77 | 24 → 1 | 28.3% → 0.6% |
+| `Wave-PDE-UDE` | `avg3_wh1` | 0.2589 → 0.2600 | 0.67 → 0.76 | 52 → 3 | 30.7% → 0.5% |
+| `Wave-PDE-Const` | `avg3_wh1` | 0.2604 → 0.2572 | 0.78 → 0.94 | 49 → 6 | 32.8% → 0.6% |
+| `Li-Lee-JO` | `avg3_wh10` | 0.2883 → 0.2607 | 0.85 → 1.08 | 3,305 → 309 | 89.1% → 0.5% |
+| `LC-Full-JO` | `avg3_wh10` | 0.2942 → 0.2752 | 0.95 → 1.11 | 3,723 → 218 | 92.8% → 0.2% |
+| `LC-Recent-JO` | `avg3_wh10` | 0.3225 → 0.2690 | 0.81 → 0.95 | 4,050 → 371 | 93.3% → 0.4% |
+| `Naive-Last` | `avg3_wh10` | 0.3686 → 0.3670 | 1.99 → 2.21 | 3,376 → 0 | 92.0% → 0.2% |
+
+- **PDEs:** the smoothed anchor removes the inherited noise (first-year roughness under 1%, adult inversions near zero) without changing accuracy (Holm-adjusted $p = 1.0$).
+- **Jump-off factor models:** large gains (`Li-Lee-JO` 0.2883 → 0.2607, 34/42 populations). With smoothed anchors they tie `Wave-PDE-Global` on log-RMSE (21/42, $p = 1.0$) but still trail it on $e_0$ and $a_{65}$.
+- **Lag trade-off:** every model chose a three-year average, which sits about a year behind 2000 and starts slightly too high, raising $e_0$ and $a_{65}$ errors. Smoothing the 2000 curve alone avoids this: in a post hoc look (not used for selection), Whittaker–Henderson with λ = 10 gives `Wave-PDE-Global` 0.2486 with unchanged $e_0$ and $a_{65}$ errors and no inversions.
+
 ### Learnt Year-2000 Global Adult Wave-Speed Formulae (STLSQ, ages 40–99)
 
 Over the basis $\Phi(x) = [1,\; \tilde{x}_a,\; \tilde{x}_a^2,\; \exp(-((x-65)/12)^2)]$ with $\tilde{x}_a = (x-65)/25$, sparse regression ([`results/sindy_wave_laws.csv`](results/sindy_wave_laws.csv)) zeroes out the mid-life Gaussian peak at age 65 ($R^2 \le 0.014$) and retains a three-term concave quadratic in both sexes:
@@ -88,7 +106,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 ├── Project.toml                         # Portable Julia dependencies (no local paths)
 ├── paper/
 │   ├── mortality_wave_pde.tex           # Self-contained arXiv preprint source
-│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (20 pages)
+│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (21 pages)
 ├── src/
 │   └── MortalityWavePDE.jl              # ADR PDE solver, block-separable grad_g!, SVD & STLSQ
 ├── scripts/
@@ -99,6 +117,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 │   ├── run_jumpoff_baselines.jl         # Lee–Miller jump-off variants of LC-Full, LC-Recent & Li-Lee
 │   ├── run_validation_split.jl          # Re-selects PDE settings on a 1950–1990 / 1991–2000 split
 │   ├── run_validated_refit.jl           # Holdout metrics for the validation-selected settings
+│   ├── run_anchor_smoothing.jl          # Raw vs smoothed forecast anchors for all anchored models
 │   ├── summarise_results.py             # Builds summary, sex, paired-test & smoothness CSVs
 │   └── make_figures.py                  # Generates the six 300-DPI manuscript figures
 ├── data/
@@ -123,6 +142,7 @@ julia --project=. scripts/run_richman_baselines.jl
 julia --project=. scripts/run_jumpoff_baselines.jl
 julia --project=. scripts/run_validation_split.jl   # ~75 min on a phone
 julia --project=. scripts/run_validated_refit.jl
+julia --project=. scripts/run_anchor_smoothing.jl  # ~65 min on a phone
 
 # 3. Summarise metrics, build figures, and compile the preprint
 python3 scripts/summarise_results.py
