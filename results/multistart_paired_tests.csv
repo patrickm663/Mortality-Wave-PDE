@@ -1,0 +1,5 @@
+comparison,median_diff_rmse,wins,losses,wilcoxon_p,wilcoxon_p_holm
+Wave-PDE-Global best_of_starts vs published,0.0,17,4,0.009613079946138688,0.03845231978455475
+Wave-PDE-Global best_of_starts vs Li-Lee,-0.012821499999999986,26,16,0.028533984040223004,0.08560195212066901
+Wave-PDE-Global ensemble vs published,0.001049499999999981,16,26,0.0602261782100868,0.1204523564201736
+Wave-PDE-Global ensemble vs Li-Lee,-0.005881499999999984,24,18,0.09407485176279806,0.1204523564201736

@@ -256,6 +256,99 @@ def summarise_anchors(rows: list[dict]) -> list[dict]:
     return summary
 
 
+def summarise_multistart(rows: list[dict]) -> list[dict]:
+    """Seed variability of Wave-PDE-Global, and two seed-free alternatives.
+
+    Reads results/multistart_fits.csv and results/multistart_per_pop.csv
+    (scripts/run_multistart_global.jl). For each sex: spread of the median
+    log-RMSE across seeds, the published seed's rank, the rank correlation between
+    training loss and holdout error, and per-population variability. Two
+    alternatives that never look at the holdout are scored on all 42 populations:
+    best-of-starts (lowest training loss per sex) and the 20-fit ensemble. Paired
+    tests (each against the published fit and against Li-Lee) form one Holm family.
+    """
+    fits_path, pop_path = RES_DIR / "multistart_fits.csv", RES_DIR / "multistart_per_pop.csv"
+    if not (fits_path.exists() and pop_path.exists()):
+        return []
+    with fits_path.open("r", encoding="utf-8") as f:
+        fits = list(csv.DictReader(f))
+    with pop_path.open("r", encoding="utf-8") as f:
+        pops = list(csv.DictReader(f))
+    for r in pops:
+        for k in ("log_rmse", "e0_mae", "a65_mae_pct"):
+            r[k] = float(r[k])
+    by = lambda sex, seed: {r["country"]: r for r in pops if r["sex"] == sex and r["seed"] == seed}
+    # Consistency: published seeds must reproduce the committed benchmark rows
+    committed = {(r["country"], r["sex"]): r for r in rows if r["model"] == "Wave-PDE-Global"}
+    published = {f["sex"]: f["seed"] for f in fits if f["published"] == "true"}
+    n_match = sum(abs(by(sex, published[sex])[c]["log_rmse"] - committed[(c, sex)]["log_rmse"]) < 5e-7
+                  for sex in published for c in by(sex, published[sex]))
+    summary, chosen = [], {}
+    for sex in ("Female", "Male"):
+        sfits = [f for f in fits if f["sex"] == sex]
+        seeds = [f["seed"] for f in sfits]
+        med = {sd: float(np.median([r["log_rmse"] for r in by(sex, sd).values()])) for sd in seeds}
+        loss = {f["seed"]: float(f["train_loss"]) for f in sfits}
+        best = min(seeds, key=lambda sd: loss[sd])
+        chosen[sex] = {"published": published[sex], "best_of_starts": best, "ensemble": "ensemble"}
+        rho = float(stats.spearmanr([loss[sd] for sd in seeds], [med[sd] for sd in seeds]).statistic)
+        per_pop = by(sex, seeds[0]).keys()
+        rel_range = [(max(by(sex, sd)[c]["log_rmse"] for sd in seeds) - min(by(sex, sd)[c]["log_rmse"] for sd in seeds))
+                     / float(np.median([by(sex, sd)[c]["log_rmse"] for sd in seeds])) for c in per_pop]
+        vals = np.array(list(med.values()))
+        summary.append({
+            "scope": sex, "n_seeds": len(seeds),
+            "median_log_rmse_min": float(vals.min()), "median_log_rmse_median": float(np.median(vals)),
+            "median_log_rmse_max": float(vals.max()), "median_log_rmse_sd": float(vals.std(ddof=1)),
+            "published_median_log_rmse": med[published[sex]],
+            "published_rank": int(sorted(vals).index(med[published[sex]]) + 1),
+            "spearman_trainloss_vs_test": rho,
+            "pops_range_over_1pct": int(sum(x > 0.01 for x in rel_range)),
+            "max_pop_relative_range": float(max(rel_range)),
+            "best_of_starts_seed": best,
+            "best_of_starts_median_log_rmse": med[best],
+            "ensemble_median_log_rmse": float(np.median([r["log_rmse"] for r in by(sex, "ensemble").values()])),
+        })
+    def combined(role):
+        rs = [r for sex in ("Female", "Male") for r in by(sex, chosen[sex][role]).values()]
+        return {(r["country"], sex): r for sex in ("Female", "Male") for r in by(sex, chosen[sex][role]).values()}, rs
+    for role in ("published", "best_of_starts", "ensemble"):
+        _, rs = combined(role)
+        summary.append({"scope": f"All 42: {role}", "n_seeds": len(rs),
+                        "median_log_rmse_median": float(np.median([r["log_rmse"] for r in rs])),
+                        "mean_e0_mae": float(np.mean([r["e0_mae"] for r in rs])),
+                        "mean_a65_mae_pct": float(np.mean([r["a65_mae_pct"] for r in rs]))})
+    li = {(r["country"], r["sex"]): r for r in rows if r["model"] == "Li-Lee"}
+    tests = []
+    for role in ("best_of_starts", "ensemble"):
+        a, _ = combined(role)
+        for base_name, b in (("published", combined("published")[0]), ("Li-Lee", li)):
+            ks = sorted(a)
+            d = np.array([a[k]["log_rmse"] - b[k]["log_rmse"] for k in ks])
+            wins, losses = int(np.sum(d < 0)), int(np.sum(d > 0))
+            nz = wins + losses
+            tests.append({"comparison": f"Wave-PDE-Global {role} vs {base_name}", "median_diff_rmse": float(np.median(d)),
+                          "wins": wins, "losses": losses,
+                          "wilcoxon_p": float(stats.wilcoxon(d).pvalue) if nz > 0 else 1.0})
+    for rec, adj in zip(tests, holm_adjust([t["wilcoxon_p"] for t in tests])):
+        rec["wilcoxon_p_holm"] = adj
+    keys = sorted({k for r in summary for k in r}, key=lambda k: (k != "scope", k))
+    with (RES_DIR / "multistart_summary.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=keys, lineterminator="\n")
+        w.writeheader()
+        w.writerows(summary)
+    with (RES_DIR / "multistart_paired_tests.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(tests[0].keys()), lineterminator="\n")
+        w.writeheader()
+        w.writerows(tests)
+    print(f"\n=== WAVE-PDE-GLOBAL MULTI-START (published seeds reproduce {n_match}/42 committed rows) ===")
+    for r in summary:
+        print("  " + " | ".join(f"{k}={v:.4f}" if isinstance(v, float) else f"{k}={v}" for k, v in r.items()))
+    for t in tests:
+        print(f"  {t['comparison']:44s} | med={t['median_diff_rmse']:+.4f} | wins={t['wins']}/42 | p_W(H)={t['wilcoxon_p_holm']:.4g}")
+    return summary
+
+
 SMOOTH_METRICS = ["rough_age", "rough_age_2_39", "rough_age_40_99", "rough_age_h1", "rough_age_h16",
                   "rough_time"]
 
@@ -391,6 +484,7 @@ def main() -> None:
     summarise_smoothness()
     summarise_validation(rows)
     summarise_anchors(rows)
+    summarise_multistart(rows)
 
 
 if __name__ == "__main__":

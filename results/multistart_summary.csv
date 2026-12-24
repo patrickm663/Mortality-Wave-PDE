@@ -1,0 +1,6 @@
+scope,best_of_starts_median_log_rmse,best_of_starts_seed,ensemble_median_log_rmse,max_pop_relative_range,mean_a65_mae_pct,mean_e0_mae,median_log_rmse_max,median_log_rmse_median,median_log_rmse_min,median_log_rmse_sd,n_seeds,pops_range_over_1pct,published_median_log_rmse,published_rank,spearman_trainloss_vs_test
+Female,0.262977,10370,0.265841,0.3290375963389668,,,0.293996,0.2676115,0.260727,0.008799673394656845,20,21,0.264988,7,0.362406015037594
+Male,0.243537,142,0.245161,0.1130747734778559,,,0.252672,0.2445015,0.241159,0.003177535672084331,20,21,0.243537,7,-0.6496240601503759
+All 42: published,,,,,2.4082369523809524,0.6763289761904762,,0.251344,,,42,,,,
+All 42: best_of_starts,,,,,2.3038514047619048,0.628926380952381,,0.253615,,,42,,,,
+All 42: ensemble,,,,,2.375849214285714,0.6602924523809524,,0.255942,,,42,,,,
