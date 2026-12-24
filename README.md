@@ -106,7 +106,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 ├── Project.toml                         # Portable Julia dependencies (no local paths)
 ├── paper/
 │   ├── mortality_wave_pde.tex           # Self-contained arXiv preprint source
-│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (21 pages)
+│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (22 pages)
 ├── src/
 │   └── MortalityWavePDE.jl              # ADR PDE solver, block-separable grad_g!, SVD & STLSQ
 ├── scripts/
@@ -118,6 +118,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 │   ├── run_validation_split.jl          # Re-selects PDE settings on a 1950–1990 / 1991–2000 split
 │   ├── run_validated_refit.jl           # Holdout metrics for the validation-selected settings
 │   ├── run_anchor_smoothing.jl          # Raw vs smoothed forecast anchors for all anchored models
+│   ├── check_reproducibility.jl         # CI check: re-fits 9 quick models and compares with committed results
 │   ├── summarise_results.py             # Builds summary, sex, paired-test & smoothness CSVs
 │   └── make_figures.py                  # Generates the six 300-DPI manuscript figures
 ├── data/
