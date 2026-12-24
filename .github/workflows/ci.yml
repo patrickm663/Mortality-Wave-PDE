@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
         with:
-          version: "1"
+          version: "1.13.5"  # match Manifest.toml
       - uses: julia-actions/cache@v3
       - name: Instantiate and precompile Julia environment
         run: julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
@@ -38,7 +38,7 @@ jobs:
           git diff --exit-code data/hmd_cohort_summary.csv
       - uses: julia-actions/setup-julia@v3
         with:
-          version: "1"
+          version: "1.13.5"  # match Manifest.toml
       - uses: julia-actions/cache@v3
       - name: Instantiate and precompile Julia environment
         run: julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'

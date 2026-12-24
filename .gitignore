@@ -1,5 +1,3 @@
-# Local Julia manifest (contains machine-specific paths on Termux)
-Manifest.toml
 
 # Raw HMD CSV downloads (reproduced via scripts/fetch_hmd_multi.py)
 data/*.csv

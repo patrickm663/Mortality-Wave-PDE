@@ -104,6 +104,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 ```text
 .
 ├── Project.toml                         # Portable Julia dependencies (no local paths)
+├── Manifest.toml                        # Exact package versions used for the results (Julia 1.13.5)
 ├── paper/
 │   ├── mortality_wave_pde.tex           # Self-contained arXiv preprint source
 │   └── mortality_wave_pde.pdf           # Compiled v1 working paper (22 pages)
