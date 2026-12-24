@@ -10,10 +10,10 @@ Improvements identified in the December 2026 review of the v1 working paper. The
 
 ## Framing and claims
 
-- [ ] **Reframe the headline.** The paper's own tests show `Wave-PDE-Global` statistically tied with `Li-Lee` ($p_{W,\mathrm{Holm}} = 0.227$) and indistinguishable from `Wave-PDE-Const` and `Wave-PDE-UDE` ($p = 1.0$). `Wave-PDE-Const` also has the best mean log-RMSE and raw-rate MSE. The defensible headline is that the PDE family reaches parity with `Li-Lee` using roughly 40× fewer parameters while halving $e_0$ and $a_{65}$ errors, not that the global model "attains the lowest" error.
-- [ ] **Soften the STLSQ "exact law" claim.** An $R^2 = 1.000$ quadratic fitted to the output of a smooth 2→4→2 `tanh` network, using a four-term library, mostly shows that the network is smooth. It does not uncover a law of mortality. Reword the abstract and Section 7 accordingly, or support the claim with the closed-loop and multi-seed checks in README item 2.
-- [ ] **Fix the e0-bias ranking claim.** Section 6.1 says the three PDEs "occupy the top three ranks on ... $e_0$ bias", but `MP-EmbedNet` ($-0.21$) has a smaller bias than `Wave-PDE-Const` ($-0.60$).
-- [ ] **Tone down promotional prose.** Replace phrases such as "proving why", "visually unmistakable", "decisive margins", "vastly outperforms" and "explodes" with neutral statements of the numbers.
+- [x] **Reframe the headline.** Done: the abstract now states parity with `Li-Lee` with 42× fewer parameters and a tie with the simpler PDE variants, instead of "attains the lowest" error.
+- [x] **Soften the STLSQ "exact law" claim.** Done: the abstract, Section 7 and Figure 5 now call the quadratics a compact description of the fitted field and explain why $R^2 = 1.000$ is expected; the closed-loop and multi-seed checks remain open (README item 2).
+- [x] **Fix the e0-bias ranking claim.** Done: Section 6.1 now says only `Wave-PDE-Global` leads on $e_0$ bias.
+- [x] **Tone down promotional prose.** Done: neutral wording throughout; causal readings of the wave field are now "consistent with".
 
 ## Smoothness
 

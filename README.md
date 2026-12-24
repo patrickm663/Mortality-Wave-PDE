@@ -53,6 +53,8 @@ Over the basis $\Phi(x) = [1,\; \tilde{x}_a,\; \tilde{x}_a^2,\; \exp(-((x-65)/12
 - **Male** ($R^2 = 1.000$, $\mathrm{RMSE} = 0.0019$, $\mathrm{BIC} = -740.7$):
   $$v^{\mathrm{STLSQ}}_{\mathrm{glob,M}}(x, 2000) = 0.540 + 0.170\,\tilde{x}_a - 0.044\,\tilde{x}_a^2$$
 
+Because the field comes from a smooth 2→4→2 `tanh` network and the library has four terms, the near-perfect fit mainly reflects that smoothness: the quadratics are a compact description of the fitted model, not a discovered law of mortality.
+
 Each country's physical postponement speed (years of biological ageing postponed per calendar year) is scaled via $v_c(x, t) = \alpha_c\,v_{\mathrm{glob}}(x, t)$ ([`results/country_wave_multipliers.csv`](results/country_wave_multipliers.csv)).
 
 ### Forecast Smoothness
@@ -86,7 +88,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 ├── Project.toml                         # Portable Julia dependencies (no local paths)
 ├── paper/
 │   ├── mortality_wave_pde.tex           # Self-contained arXiv preprint source
-│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (19 pages)
+│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (20 pages)
 ├── src/
 │   └── MortalityWavePDE.jl              # ADR PDE solver, block-separable grad_g!, SVD & STLSQ
 ├── scripts/
