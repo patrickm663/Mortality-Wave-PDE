@@ -15,6 +15,7 @@ include(joinpath(@__DIR__, "..", "src", "MortalityWavePDE.jl"))
 using .MortalityWavePDE
 using Printf
 using Random
+using Statistics
 
 const ROOT = normpath(joinpath(@__DIR__, ".."))
 const CLASSICAL_ATOL = 2e-6
@@ -32,10 +33,12 @@ end
 Mf_raw, Mm_raw, Uf, Um = load_hmd_multi(joinpath(ROOT, "data", "hmd_21countries_0_99.csv"))
 worst = Dict{String,Float64}()  # model => worst deviation (abs for classical, rel for PDE)
 failures = String[]
+reproduced_rmse = Dict{Tuple{String,String,String},Float64}()
 
 function check(code, sex, model, npe, Up, U_te, M_te; is_pde=false)
     mine = split(metrics_line(code, sex, model, npe, evaluate_forecast(Up, U_te, M_te), 0.0, 1), ",")
     ref = committed[(code, sex, model)]
+    reproduced_rmse[(code, sex, model)] = parse(Float64, mine[5])
     for (col, name) in METRICS
         a, b = parse(Float64, mine[col]), parse(Float64, ref[col])
         dev = is_pde ? abs(a - b) / max(abs(b), 1e-12) : abs(a - b)
@@ -79,6 +82,17 @@ end
 if get(ENV, "GITHUB_ACTIONS", "") == "true"
     println("::notice title=Reproducibility deviations::",
             join([@sprintf("%s %.2e", m, worst[m]) for m in sort(collect(keys(worst)))], "; "))
+    import Pkg
+    vers = Dict(d.name => d.version for d in values(Pkg.dependencies()))
+    println("::notice title=Environment::Julia $(VERSION); ",
+            join(["$k $(get(vers, k, "?"))" for k in ("Optim", "Optimisers", "Optimization", "OptimizationOptimJL",
+                                                       "OptimizationOptimisers", "ForwardDiff", "OrdinaryDiffEqTsit5",
+                                                       "SciMLBase", "LineSearches")], "; "))
+    for m in ("Wave-PDE-Global", "Wave-PDE-Const")
+        mine = [x for (k, x) in reproduced_rmse if k[3] == m]
+        ref = [parse(Float64, committed[k][5]) for k in keys(reproduced_rmse) if k[3] == m]
+        @printf("::notice title=%s median log-RMSE::reproduced %.4f, committed %.4f\n", m, median(mine), median(ref))
+    end
     for f in first(failures, 10)
         println("::error title=Not reproduced::", f)
     end
