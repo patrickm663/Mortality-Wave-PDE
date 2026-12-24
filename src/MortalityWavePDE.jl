@@ -24,6 +24,7 @@ export global_wave_field, compute_life_metrics_0_99, count_adult_inversions
 export sindy_wave_basis, fit_stlsq_wave, compare_wave_candidates
 export merge_csv, roughness, smoothness_line, age_curve_lines
 export jump_off, evaluate_forecast, metrics_line, whittaker_smooth, make_anchor
+export smooth_curve, age_shape, observed_age_shape
 export SMOOTHNESS_HEADER, AGE_CURVE_HEADER
 
 const COUNTRIES = [
@@ -909,6 +910,44 @@ function make_anchor(U::AbstractMatrix, M_raw::AbstractMatrix, k::Int, method::S
     out = copy(base)
     out[3:end] .= whittaker_smooth(base[3:end], wts[3:end], lambda)
     return out
+end
+
+
+"""Light Whittaker-Henderson smoothing (lambda = 10) of a log-rate curve across ages 2-99, with weights `w`."""
+smooth_curve(u::AbstractVector, w::AbstractVector; lambda::Float64=10.0) =
+    (z = Vector{Float64}(u); z[3:end] .= whittaker_smooth(z[3:end], Float64.(w[3:end]), lambda); z)
+
+"""
+    age_shape(u)
+
+Shape features of a log-rate curve (ages 0-99): the young-adult hump's largest
+excess over a straight Gompertz line fitted to ages 40-60, measured over ages
+16-30 (`excess`, log units); the age of that maximum (`peak_age`); and the adult
+Gompertz slope over ages 40-90 (`slope`).
+"""
+function age_shape(u::AbstractVector)
+    x = Float64.(AGES)
+    hump, gomp, adult = 17:31, 41:61, 41:91
+    a, b = hcat(ones(length(gomp)), x[gomp]) \ u[gomp]
+    excess = u[hump] .- (a .+ b .* x[hump])
+    k = argmax(excess)
+    slope = (hcat(ones(length(adult)), x[adult]) \ u[adult])[2]
+    return (excess=excess[k], peak_age=AGES[hump[k]], slope=slope)
+end
+
+"""
+    observed_age_shape(U, M, j; trailing=false)
+
+`age_shape` of the observed curve around year index `j`: a three-year average
+(centred, clipped to the data, or trailing `j-2:j` when `trailing` so no later
+year is used), ignoring zero-death cells, then lightly smoothed.
+"""
+function observed_age_shape(U::AbstractMatrix, M::AbstractMatrix, j::Int; trailing::Bool=false)
+    yrs = trailing ? ((j - 2):j) : (max(1, j - 1):min(size(U, 2), j + 1))
+    length(yrs) < 3 && (yrs = (j - 2):j)
+    u = [(v = [U[a, k] for k in yrs if M[a, k] > 0.0]; isempty(v) ? U[a, j] : mean(v)) for a in 1:N_X]
+    w = [any(M[a, k] > 0.0 for k in yrs) ? 1.0 : 0.0 for a in 1:N_X]
+    return age_shape(smooth_curve(u, w))
 end
 
 """

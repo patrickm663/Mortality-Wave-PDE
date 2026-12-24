@@ -22,32 +22,7 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
 const T_FCST = collect(51.0:66.0)
 const H = length(TEST_IDX)
 const HORIZONS = (1, 8, 16)
-const HUMP = 17:31     # ages 16-30 (1-based indices)
-const GOMP = 41:61     # ages 40-60, for the line the hump is measured against
-const SLOPE = 41:91    # ages 40-90
-
-smooth(u, w) = (z = copy(u); z[3:end] .= whittaker_smooth(u[3:end], w[3:end], 10.0); z)
-
-"Hump excess over the adult Gompertz line, hump peak age, and adult slope."
-function shape(u)
-    x = Float64.(AGES)
-    X = hcat(ones(length(GOMP)), x[GOMP])
-    a, b = X \ u[GOMP]
-    excess = u[HUMP] .- (a .+ b .* x[HUMP])
-    k = argmax(excess)
-    Xs = hcat(ones(length(SLOPE)), x[SLOPE])
-    slope = (Xs \ u[SLOPE])[2]
-    return (excess=excess[k], peak_age=AGES[HUMP[k]], slope=slope)
-end
-
-"Observed reference: three-year average around year index j (clipped to the data), then smoothed."
-function observed_shape(U, M, j)
-    yrs = max(1, j - 1):min(size(U, 2), j + 1)
-    length(yrs) < 3 && (yrs = (j - 2):j)
-    u = [(v = [U[a, k] for k in yrs if M[a, k] > 0.0]; isempty(v) ? U[a, j] : mean(v)) for a in 1:N_X]
-    w = [any(M[a, k] > 0.0 for k in yrs) ? 1.0 : 0.0 for a in 1:N_X]
-    return shape(smooth(u, w))
-end
+# Shape measurement lives in src/ (smooth_curve, age_shape, observed_age_shape).
 
 Mf_raw, Mm_raw, Uf, Um = load_hmd_multi(joinpath(ROOT, "data", "hmd_21countries_0_99.csv"))
 out = joinpath(ROOT, "results", "shape_per_pop.csv")
@@ -78,9 +53,9 @@ for (sex, M_all, U_all, seed) in (("Female", Mf_raw, Uf, 42), ("Male", Mm_raw, U
         open(out, "a") do io
             for h in HORIZONS
                 j = 51 + h
-                o = observed_shape(U, M, j)
+                o = observed_age_shape(U, M, j)
                 for (model, P) in forecasts
-                    s = shape(smooth(P[:, h], ones(N_X)))
+                    s = age_shape(smooth_curve(P[:, h], ones(N_X)))
                     @printf(io, "%s,%s,%s,%d,%d,%.6f,%d,%.6f,%.6f,%d,%.6f\n", code, sex, model, h, 2000 + h,
                             s.excess, s.peak_age, s.slope, o.excess, o.peak_age, o.slope)
                 end
