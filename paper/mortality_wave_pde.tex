@@ -95,7 +95,7 @@
 \textbf{Abstract.}\quad
 Classical factor models and multi-population neural networks forecast mortality without encoding the transport coupling temporal decline to the local age slope of senescence. We formulate full-lifespan human mortality (ages $0$--$99$) as a one-dimensional advection--diffusion--reaction (ADR) partial differential equation combining an adult Gompertz travelling wave, age-axis diffusion, and an exponential early-life sink. Pooling $21$ Human Mortality Database (HMD) countries per sex ($42$ populations, $281{,}400$ cells), \texttt{Wave-PDE-Global} pairs one shared $20$-parameter neural field with four country-specific scalars---$5.0$ effective parameters per population, over $40\times$ fewer than Lee--Carter or Li--Lee.
 
-Evaluated on $2001$--$2016$ ($67{,}200$ cells; trained $1950$--$2000$) against classical baselines and two controlled Richman-lineage adaptations (\texttt{MP-EmbedNet}, $23.5$/pop; \texttt{LG-AutoRegNet}, $13.0$/pop), \texttt{Wave-PDE-Global} attains the lowest median log-RMSE ($0.2513$). It significantly outperforms \texttt{BlackBox-MLP} ($0.3974$, $40/42$ wins), \texttt{Naive-Last} ($0.3686$, $41/42$), \texttt{MP-EmbedNet} ($0.3389$, $40/42$), \texttt{LC-Full} ($0.3100$, $34/42$), \texttt{LC-Recent} ($0.2977$, $34/42$), and \texttt{LG-AutoRegNet} ($0.2754$, $33/42$; Holm-adjusted Wilcoxon $p \le 1.35 \times 10^{-4}$), and matches \texttt{Li-Lee} ($0.2672$, $p = 0.227$). It achieves $0.68$\,yr $e_0$ MAE (bias $-0.14$) and $2.41\%$ age-$65$ annuity ($a_{65}$, $i=3\%$) mispricing (bias $-0.69\%$) with $24/39{,}648$ adult inversions; \texttt{MP-EmbedNet} shows the lowest signed $a_{65}$ bias ($-0.47\%$, zero inversions) and \texttt{Wave-PDE-Const} leads raw rate MSE ($1.88$ versus $2.70$ and $70.75$ for \texttt{LC-Full}). Sparse regression recovers exact concave quadratic adult wave speeds ($R^2=1.000$), with $34/42$ ($81.0\%$) interior profile-likelihood minima. At adult ages the PDE forecasts are $9$--$20\times$ smoother than \texttt{Li-Lee}, but they inherit sampling noise from the valuation-date curve at short horizons, which age diffusion removes within the $16$-year holdout.
+Evaluated on $2001$--$2016$ ($67{,}200$ cells; trained $1950$--$2000$) against classical baselines and two controlled Richman-lineage adaptations (\texttt{MP-EmbedNet}, $23.5$/pop; \texttt{LG-AutoRegNet}, $13.0$/pop), \texttt{Wave-PDE-Global} attains the lowest median log-RMSE ($0.2513$). It significantly outperforms \texttt{BlackBox-MLP} ($0.3974$, $40/42$ wins), \texttt{Naive-Last} ($0.3686$, $41/42$), \texttt{MP-EmbedNet} ($0.3389$, $40/42$), \texttt{LC-Full} ($0.3100$, $34/42$), \texttt{LC-Recent} ($0.2977$, $34/42$), and \texttt{LG-AutoRegNet} ($0.2754$, $33/42$; Holm-adjusted Wilcoxon $p \le 1.35 \times 10^{-4}$), and matches \texttt{Li-Lee} ($0.2672$, $p = 0.227$). Giving the factor models the same observed jump-off curve (Lee--Miller) does not close the gap: \texttt{Wave-PDE-Global} beats all three jump-off variants ($35$--$41$ of $42$ populations, $p_{W,\mathrm{Holm}} \le 9.06 \times 10^{-6}$). It achieves $0.68$\,yr $e_0$ MAE (bias $-0.14$) and $2.41\%$ age-$65$ annuity ($a_{65}$, $i=3\%$) mispricing (bias $-0.69\%$) with $24/39{,}648$ adult inversions; \texttt{MP-EmbedNet} shows the lowest signed $a_{65}$ bias ($-0.47\%$, zero inversions) and \texttt{Wave-PDE-Const} leads raw rate MSE ($1.88$ versus $2.70$ and $70.75$ for \texttt{LC-Full}). Sparse regression recovers exact concave quadratic adult wave speeds ($R^2=1.000$), with $34/42$ ($81.0\%$) interior profile-likelihood minima. At adult ages the PDE forecasts are $9$--$20\times$ smoother than \texttt{Li-Lee}, but they inherit sampling noise from the valuation-date curve at short horizons, which age diffusion removes within the $16$-year holdout.
 
 \vspace{4pt}
 \textbf{Keywords:} Mortality Forecasting $\cdot$ Advection--Diffusion--Reaction PDE $\cdot$ Universal Differential Equations $\cdot$ Multi-Population Deep Learning $\cdot$ Annuity Valuation $\cdot$ Human Mortality Database $\cdot$ Solvency II
@@ -200,7 +200,7 @@ All PDE models are trained by \textbf{multiple shooting} over five contiguous $1
 
 \subsection{Competing Classical and Richman-Lineage Neural Baselines}
 
-We compare the three ADR PDE variants against seven competing models trained strictly on $1950$--$2000$ (unless noted):
+We compare the three ADR PDE variants against seven competing models and three jump-off variants, all trained strictly on $1950$--$2000$ (unless noted):
 \begin{enumerate}
     \item \textbf{\texttt{Naive-Last}} ($0$ parameters): persistence at observed year $2000$.
     \item \textbf{\texttt{LC-Full}} ($202$ effective parameters/population): Lee--Carter~\cite{leecarter1992} SVD on $1950$--$2000$ with random-walk-with-drift $\kappa_t$.
@@ -212,6 +212,8 @@ We compare the three ADR PDE variants against seven competing models trained str
 \end{enumerate}
 
 Both Richman-lineage adaptations are scaled to maintain architectural fidelity and fair CPU parity with our compact PDEs; they are not exact reproductions of the authors' larger multi-layer Keras ensembles on $38$ HMD countries.
+
+Every PDE forecast starts from the observed year-$2000$ curve, whereas \texttt{LC-Full}, \texttt{LC-Recent} and \texttt{Li-Lee} start from their own fitted curve in $2000$. To separate the effect of this anchoring from the transport structure, we also fit jump-off variants of the three factor models following Lee and Miller~\cite{leemiller2001}: \texttt{LC-Full-JO}, \texttt{LC-Recent-JO} and \texttt{Li-Lee-JO} keep each model's projected change but start from the observed curve, $\hat{u}^{\mathrm{JO}}_{x,2000+h} = u_{x,2000} + \bigl(\hat{u}_{x,2000+h} - \hat{u}_{x,2000}\bigr)$, where $\hat{u}_{x,2000}$ is the model's fitted value in $2000$. Their parameter counts are unchanged.
 
 \subsection{Actuarial Valuation, Symbolic Discovery, and Identifiability Audit}
 
@@ -265,7 +267,7 @@ Figure~\ref{fig:fig1}(b) evaluates inverse wave-speed recovery on a noisy full-l
 % ==============================================================================
 % 6. Empirical Results
 % ==============================================================================
-\section{Empirical Results: Ten-Model HMD Benchmark}
+\section{Empirical Results: Thirteen-Model HMD Benchmark}
 \label{sec:results}
 
 \subsection{Overall Out-of-Sample Accuracy and Actuarial Valuation}
@@ -276,7 +278,7 @@ Table~\ref{tab:overall} reports holdout results across all $42$ HMD populations 
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
-\caption{Overall ten-model holdout performance across $N = 42$ HMD populations ($21$ countries $\times$ $2$ sexes, ages $0$--$99$, $2001$--$2016$, $67{,}200$ test cells). Bootstrap $95\%$ CIs use $10{,}000$ resamples over populations. $\mathrm{RW}_{10^4}$ denotes mean $10^4 \times \mathrm{MSE}(m_{x,t})$. Adult inversions count downward adjacent-age steps on ages $40$--$99$ (out of $39{,}648$; raw ground truth contains $3{,}254$).}
+\caption{Overall thirteen-model holdout performance across $N = 42$ HMD populations ($21$ countries $\times$ $2$ sexes, ages $0$--$99$, $2001$--$2016$, $67{,}200$ test cells). Bootstrap $95\%$ CIs use $10{,}000$ resamples over populations. $\mathrm{RW}_{10^4}$ denotes mean $10^4 \times \mathrm{MSE}(m_{x,t})$. Adult inversions count downward adjacent-age steps on ages $40$--$99$ (out of $39{,}648$; raw ground truth contains $3{,}254$).}
 \label{tab:overall}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lcccccccc@{}}
@@ -289,8 +291,11 @@ Model & Eff.\ $p$ & Med.\ log-RMSE & Mean & Mean & $e_0$ MAE (Bias) & $a_{65}$ M
 \texttt{Wave-PDE-Const}  &   5.0 & 0.2604 [0.2209, 0.3010] & $\mathbf{0.2894}$ & $\mathbf{1.88}$ & 0.78 ($-0.60$) & 3.04 ($-2.72$) &   49 & 1{,}383 \\
 \texttt{Li-Lee}          & 211.6 & 0.2672 [0.2429, 0.3316] & 0.3056 &  2.39 & 1.29 ($-1.06$) & 4.72 ($-4.20$) &  478 &   106 \\
 \texttt{LG-AutoRegNet}   &  13.0 & 0.2754 [0.2336, 0.3357] & 0.3289 &  2.66 & 1.23 ($-1.22$) & 5.72 ($-5.72$) & 2{,}008 & 2{,}265 \\
+\texttt{Li-Lee-JO}      & 211.6 & 0.2883 [0.2368, 0.3456] & 0.3185 &  3.17 & 0.85 ($-0.76$) & 3.10 ($-2.95$) & 3{,}305 &     8 \\
+\texttt{LC-Full-JO}     & 202.0 & 0.2942 [0.2615, 0.3522] & 0.3432 &  3.22 & 0.95 ($-0.85$) & 3.32 ($-3.11$) & 3{,}723 &     1 \\
 \texttt{LC-Recent}       & 202.0 & 0.2977 [0.2565, 0.3950] & 0.3420 &  3.34 & 1.04 ($-0.87$) & 3.35 ($-2.92$) & 1{,}669 &     0 \\
 \texttt{LC-Full}         & 202.0 & 0.3100 [0.2500, 0.3512] & 0.3348 & 70.75 & 1.51 ($-1.37$) & 5.65 ($-5.27$) & 1{,}121 &     3 \\
+\texttt{LC-Recent-JO}   & 202.0 & 0.3225 [0.2564, 0.3765] & 0.3537 &  3.13 & 0.81 ($-0.67$) & 2.65 ($-2.27$) & 4{,}050 &     0 \\
 \texttt{MP-EmbedNet}     &  23.5 & 0.3389 [0.3032, 0.4056] & 0.3777 & 10.03 & 0.96 ($-0.21$) & 2.78 ($\mathbf{-0.47}$) &    0 & 5{,}793 \\
 \texttt{Naive-Last}      &   0.0 & 0.3686 [0.3355, 0.4238] & 0.4061 &  2.79 & 1.99 ($-1.99$) & 5.91 ($-5.90$) & 3{,}376 &     0 \\
 \texttt{BlackBox-MLP}    &  33.0 & 0.3974 [0.3622, 0.4422] & 0.4179 &  2.45 & 1.75 ($-1.73$) & 6.11 ($-6.09$) &    0 & 3{,}647 \\
@@ -298,28 +303,33 @@ Model & Eff.\ $p$ & Med.\ log-RMSE & Mean & Mean & $e_0$ MAE (Bias) & $a_{65}$ M
 \end{tabular}}
 \end{table}
 
-Table~\ref{tab:paired} reports Holm--Bonferroni adjusted paired tests across the nine-comparison family ($N = 42$ populations). \texttt{Wave-PDE-Global} significantly outperforms \texttt{Naive-Last} ($41/42$ wins), \texttt{BlackBox-MLP} ($40/42$), \texttt{MP-EmbedNet} ($40/42$, median diff.\ $-0.0818$, $p_{W,\mathrm{Holm}} = 4.46 \times 10^{-11}$), \texttt{LC-Full} ($34/42$), \texttt{LC-Recent} ($34/42$), and \texttt{LG-AutoRegNet} ($33/42$, median diff.\ $-0.0268$, $p_{W,\mathrm{Holm}} = 3.12 \times 10^{-6}$). Against the $211.6$-parameter coherent \texttt{Li-Lee} model, \texttt{Wave-PDE-Global} wins $25/42$ populations ($p_{W,\mathrm{Holm}} = 0.227$): statistically tied on log-RMSE with $42\times$ fewer parameters, while nearly halving $e_0$ MAE ($0.68$ versus $1.29$\,years) and cutting $a_{65}$ MAE from $4.72\%$ to $2.41\%$. On raw rate MSE ($\mathrm{RW}_{10^4}$), pure mechanistic \texttt{Wave-PDE-Const} leads all ten models ($1.88$), whereas \texttt{LC-Full} explodes to $70.75$.
+Table~\ref{tab:paired} reports Holm--Bonferroni adjusted paired tests across the twelve-comparison family ($N = 42$ populations). \texttt{Wave-PDE-Global} significantly outperforms \texttt{Naive-Last} ($41/42$ wins), \texttt{BlackBox-MLP} ($40/42$), \texttt{MP-EmbedNet} ($40/42$, median diff.\ $-0.0818$, $p_{W,\mathrm{Holm}} = 6.37 \times 10^{-11}$), \texttt{LC-Full} ($34/42$), \texttt{LC-Recent} ($34/42$), and \texttt{LG-AutoRegNet} ($33/42$, median diff.\ $-0.0268$, $p_{W,\mathrm{Holm}} = 3.64 \times 10^{-6}$). Against the $211.6$-parameter coherent \texttt{Li-Lee} model, \texttt{Wave-PDE-Global} wins $25/42$ populations ($p_{W,\mathrm{Holm}} = 0.227$): statistically tied on log-RMSE with $42\times$ fewer parameters, while nearly halving $e_0$ MAE ($0.68$ versus $1.29$\,years) and cutting $a_{65}$ MAE from $4.72\%$ to $2.41\%$. On raw rate MSE ($\mathrm{RW}_{10^4}$), pure mechanistic \texttt{Wave-PDE-Const} leads all thirteen models ($1.88$), whereas \texttt{LC-Full} explodes to $70.75$.
+
+Anchoring alone does not explain these margins. The jump-off variants start from the same observed year-$2000$ curve as the PDEs, yet \texttt{Wave-PDE-Global} beats \texttt{LC-Full-JO} on $41/42$ populations, \texttt{LC-Recent-JO} on $40/42$ and \texttt{Li-Lee-JO} on $35/42$ (all $p_{W,\mathrm{Holm}} \le 9.06 \times 10^{-6}$). Jump-off anchoring helps \texttt{LC-Full} (median log-RMSE $0.3100 \to 0.2942$) and removes its old-age raw-rate blow-up ($\mathrm{RW}_{10^4}$ $70.75 \to 3.22$), but it worsens \texttt{LC-Recent} ($0.2977 \to 0.3225$) and \texttt{Li-Lee} ($0.2672 \to 0.2883$). The variants carry the observed curve's sampling noise unchanged through all $16$ years, producing $3{,}305$--$4{,}050$ adult inversions, close to \texttt{Naive-Last} ($3{,}376$). The PDE's advantage therefore comes from combining an anchored start with age diffusion that damps the anchor's noise (Section~\ref{sec:smoothness}), rather than from the anchor itself.
 
 \begin{table}[htbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\caption{Paired hypothesis tests comparing \texttt{Wave-PDE-Global} against all nine baselines across $N = 42$ populations (log-RMSE). Negative differences favour \texttt{Wave-PDE-Global}. Holm--Bonferroni adjustments span all nine comparisons.}
+\caption{Paired hypothesis tests comparing \texttt{Wave-PDE-Global} against all twelve other models across $N = 42$ populations (log-RMSE). Negative differences favour \texttt{Wave-PDE-Global}. Holm--Bonferroni adjustments span all twelve comparisons.}
 \label{tab:paired}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 Comparison (\texttt{Wave-PDE-Global} minus baseline) & Med.\ Diff. & Mean Diff. & Wins & $p_{\mathrm{Wilcoxon}}$ (Holm) & $p_{\mathrm{Sign}}$ (Holm) \\
 \midrule
-vs.\ \texttt{Naive-Last}     & $-0.1133$ & $-0.1149$ & 41/42 & $\mathbf{2.05 \times 10^{-11}}$ & $\mathbf{1.76 \times 10^{-10}}$ \\
-vs.\ \texttt{BlackBox-MLP}   & $-0.1293$ & $-0.1267$ & 40/42 & $\mathbf{2.05 \times 10^{-11}}$ & $\mathbf{3.29 \times 10^{-9}}$ \\
-vs.\ \texttt{MP-EmbedNet}    & $-0.0818$ & $-0.0865$ & 40/42 & $\mathbf{4.46 \times 10^{-11}}$ & $\mathbf{3.29 \times 10^{-9}}$ \\
-vs.\ \texttt{LG-AutoRegNet}  & $-0.0268$ & $-0.0377$ & 33/42 & $\mathbf{3.12 \times 10^{-6}}$  & $\mathbf{1.09 \times 10^{-3}}$ \\
-vs.\ \texttt{LC-Full}        & $-0.0381$ & $-0.0436$ & 34/42 & $\mathbf{4.06 \times 10^{-5}}$  & $\mathbf{4.13 \times 10^{-4}}$ \\
-vs.\ \texttt{LC-Recent}      & $-0.0304$ & $-0.0508$ & 34/42 & $\mathbf{1.35 \times 10^{-4}}$  & $\mathbf{4.13 \times 10^{-4}}$ \\
-vs.\ \texttt{Li-Lee}         & $-0.0118$ & $-0.0144$ & 25/42 & $0.2270$                        & $0.8399$ \\
-vs.\ \texttt{Wave-PDE-UDE}   & $-0.0023$ & $-0.0033$ & 22/42 & $1.0000$                        & $1.0000$ \\
-vs.\ \texttt{Wave-PDE-Const} & $+0.0021$ & $+0.0018$ & 19/42 & $1.0000$                        & $1.0000$ \\
+vs.\ \texttt{Naive-Last}       & $-0.1133$ & $-0.1149$ & 41/42 & $\mathbf{2.73 \times 10^{-11}}$ & $\mathbf{2.35 \times 10^{-10}}$ \\
+vs.\ \texttt{BlackBox-MLP}     & $-0.1293$ & $-0.1267$ & 40/42 & $\mathbf{2.73 \times 10^{-11}}$ & $\mathbf{4.11 \times 10^{-9}}$ \\
+vs.\ \texttt{MP-EmbedNet}      & $-0.0818$ & $-0.0865$ & 40/42 & $\mathbf{6.37 \times 10^{-11}}$ & $\mathbf{4.11 \times 10^{-9}}$ \\
+vs.\ \texttt{LG-AutoRegNet}    & $-0.0268$ & $-0.0377$ & 33/42 & $\mathbf{3.64 \times 10^{-6}}$ & $\mathbf{1.09 \times 10^{-3}}$ \\
+vs.\ \texttt{LC-Full}          & $-0.0381$ & $-0.0436$ & 34/42 & $\mathbf{4.06 \times 10^{-5}}$ & $\mathbf{4.13 \times 10^{-4}}$ \\
+vs.\ \texttt{LC-Full-JO}       & $-0.0392$ & $-0.0520$ & 41/42 & $\mathbf{1.02 \times 10^{-10}}$ & $\mathbf{2.35 \times 10^{-10}}$ \\
+vs.\ \texttt{LC-Recent}        & $-0.0304$ & $-0.0508$ & 34/42 & $\mathbf{1.35 \times 10^{-4}}$ & $\mathbf{4.13 \times 10^{-4}}$ \\
+vs.\ \texttt{LC-Recent-JO}     & $-0.0451$ & $-0.0625$ & 40/42 & $\mathbf{1.85 \times 10^{-7}}$ & $\mathbf{4.11 \times 10^{-9}}$ \\
+vs.\ \texttt{Li-Lee}           & $-0.0118$ & $-0.0144$ & 25/42 & $0.2270$ & $0.8399$ \\
+vs.\ \texttt{Li-Lee-JO}        & $-0.0278$ & $-0.0273$ & 35/42 & $\mathbf{9.06 \times 10^{-6}}$ & $\mathbf{1.06 \times 10^{-4}}$ \\
+vs.\ \texttt{Wave-PDE-UDE}     & $-0.0023$ & $-0.0033$ & 22/42 & $1.0000$ & $1.0000$ \\
+vs.\ \texttt{Wave-PDE-Const}   & $+0.0021$ & $+0.0018$ & 19/42 & $1.0000$ & $1.0000$ \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -351,8 +361,11 @@ Model & Ages 0--19 & Ages 20--39 & Ages 40--64 & Ages 65--84 & Ages 85--99 \\
 \midrule
 \texttt{Naive-Last}      & 0.7946 & 0.3980 & 0.2513 (0.02) & 0.2505 (1.38) & 0.1470 (16.74) \\
 \texttt{LC-Full}         & 0.6225 & 0.3549 & 0.2402 (0.04) & 0.2437 (1.56) & 0.1762 (469.54) \\
+\texttt{LC-Full-JO}     & 0.7261 & 0.3395 & 0.1960 (0.01) & 0.1640 (0.72) & 0.1262 (20.47) \\
 \texttt{LC-Recent}       & 0.6721 & 0.4006 & 0.2249 (0.03) & 0.1642 (0.59) & 0.1345 (21.41) \\
+\texttt{LC-Recent-JO}   & 0.7612 & 0.3662 & 0.1996 (0.01) & 0.1382 (0.48) & 0.1315 (20.23) \\
 \texttt{Li-Lee}          & $\mathbf{0.5794}$ & 0.3084 & 0.1910 (0.02) & 0.2132 (0.91) & 0.1277 (14.72) \\
+\texttt{Li-Lee-JO}      & 0.6594 & 0.3129 & 0.1724 (0.01) & 0.1584 (0.55) & 0.1256 (20.37) \\
 \texttt{BlackBox-MLP}    & 0.7556 & 0.4517 & 0.2361 (0.03) & 0.2689 (1.40) & 0.1285 (14.43) \\
 \texttt{MP-EmbedNet}     & 0.7385 & 0.3120 & 0.1803 (0.01) & 0.1419 ($\mathbf{0.38}$) & 0.3182 (66.32) \\
 \texttt{LG-AutoRegNet}   & 0.6790 & 0.2905 & 0.1537 (0.01) & 0.2370 (1.65) & 0.1574 (15.52) \\
@@ -363,7 +376,7 @@ Model & Ages 0--19 & Ages 20--39 & Ages 40--64 & Ages 65--84 & Ages 85--99 \\
 \end{tabular}}
 \end{table}
 
-Table~\ref{tab:sex} stratifies accuracy by sex. On \textbf{Male} populations ($n=21$), where late-twentieth-century transition from smoking stagnation to cardiovascular postponement disrupted stationary SVD trends, \texttt{Wave-PDE-Global} reduces $e_0$ MAE to $0.71$\,years ($a_{65}$ MAE $2.76\%$), outperforming \texttt{MP-EmbedNet} ($1.02$\,years / $2.81\%$), \texttt{LG-AutoRegNet} ($1.63$\,years / $7.63\%$), \texttt{Li-Lee} ($1.80$\,years / $6.79\%$), and \texttt{LC-Full} ($2.15$\,years / $8.02\%$). On \textbf{Female} populations ($n=21$), where mortality improved more steadily, \texttt{Wave-PDE-Const} achieves the lowest $e_0$ MAE ($0.48$\,years) and $a_{65}$ error ($1.89\%$), while \texttt{Li-Lee} edges PDEs slightly on median log-RMSE ($0.2537$ versus $0.2626$--$0.2693$).
+Table~\ref{tab:sex} stratifies accuracy by sex. On \textbf{Male} populations ($n=21$), where late-twentieth-century transition from smoking stagnation to cardiovascular postponement disrupted stationary SVD trends, \texttt{Wave-PDE-Global} reduces $e_0$ MAE to $0.71$\,years ($a_{65}$ MAE $2.76\%$), outperforming \texttt{MP-EmbedNet} ($1.02$\,years / $2.81\%$), \texttt{LG-AutoRegNet} ($1.63$\,years / $7.63\%$), \texttt{Li-Lee} ($1.80$\,years / $6.79\%$), and \texttt{LC-Full} ($2.15$\,years / $8.02\%$). On \textbf{Female} populations ($n=21$), where mortality improved more steadily, the jump-off-anchored \texttt{Li-Lee-JO} achieves the lowest $e_0$ MAE ($0.42$\,years) and $a_{65}$ error ($1.46\%$), ahead of \texttt{Wave-PDE-Const} ($0.48$\,years, $1.89\%$), while \texttt{Li-Lee} edges PDEs slightly on median log-RMSE ($0.2537$ versus $0.2626$--$0.2693$).
 
 \begin{table}[htbp]
 \centering
@@ -380,12 +393,15 @@ Model & \multicolumn{3}{c}{Female ($n = 21$ countries)} & \multicolumn{3}{c}{Mal
 \midrule
 \texttt{Naive-Last}      & 0.3744 & 1.66 ($-1.66$) & 4.66\% ($-4.64\%$) & 0.3680 & 2.32 ($-2.32$) & 7.16\% ($-7.16\%$) \\
 \texttt{LC-Full}         & 0.3065 & 0.87 ($-0.60$) & 3.27\% ($-2.51\%$) & 0.3136 & 2.15 ($-2.14$) & 8.02\% ($-8.02\%$) \\
+\texttt{LC-Full-JO}     & 0.3124 & 0.48 ($-0.32$) & 1.68\% ($-1.33\%$) & 0.2919 & 1.41 ($-1.38$) & 4.95\% ($-4.90\%$) \\
 \texttt{LC-Recent}       & 0.3055 & 0.85 ($-0.56$) & 2.72\% ($-1.94\%$) & 0.2900 & 1.23 ($-1.18$) & 3.99\% ($-3.91\%$) \\
+\texttt{LC-Recent-JO}   & 0.3235 & 0.65 ($-0.42$) & 2.08\% ($-1.41\%$) & 0.3216 & 0.96 ($-0.93$) & 3.22\% ($-3.13\%$) \\
 \texttt{Li-Lee}          & $\mathbf{0.2537}$ & 0.79 ($-0.39$) & 2.65\% ($-1.77\%$) & 0.2718 & 1.80 ($-1.72$) & 6.79\% ($-6.63\%$) \\
+\texttt{Li-Lee-JO}      & 0.2859 & $\mathbf{0.42}$ ($-0.26$) & $\mathbf{1.46}$\% ($-1.21\%$) & 0.2907 & 1.29 ($-1.25$) & 4.74\% ($-4.69\%$) \\
 \texttt{BlackBox-MLP}    & 0.3880 & 1.30 ($-1.27$) & 4.46\% ($-4.42\%$) & 0.4072 & 2.20 ($-2.20$) & 7.77\% ($-7.76\%$) \\
 \texttt{MP-EmbedNet}     & 0.3002 & 0.91 ($+0.39$) & 2.75\% ($+0.95\%$) & 0.3403 & 1.02 ($-0.82$) & 2.81\% ($-1.90\%$) \\
 \texttt{LG-AutoRegNet}   & 0.2916 & 0.83 ($-0.82$) & 3.82\% ($-3.80\%$) & 0.2644 & 1.63 ($-1.63$) & 7.63\% ($-7.63\%$) \\
-\texttt{Wave-PDE-Const}  & 0.2626 & $\mathbf{0.48}$ ($-0.19$) & $\mathbf{1.89}$\% ($-1.37\%$) & 0.2504 & 1.08 ($-1.01$) & 4.19\% ($-4.07\%$) \\
+\texttt{Wave-PDE-Const}  & 0.2626 & 0.48 ($-0.19$) & 1.89\% ($-1.37\%$) & 0.2504 & 1.08 ($-1.01$) & 4.19\% ($-4.07\%$) \\
 \texttt{Wave-PDE-UDE}    & 0.2693 & 0.54 ($-0.12$) & 1.90\% ($-0.70\%$) & $\mathbf{0.2426}$ & 0.81 ($-0.38$) & 2.94\% ($-1.87\%$) \\
 \texttt{Wave-PDE-Global} & 0.2650 & 0.64 ($+0.22$) & 2.05\% ($+0.54\%$) & 0.2435 & $\mathbf{0.71}$ ($-0.50$) & $\mathbf{2.76}$\% ($-1.92\%$) \\
 \bottomrule
@@ -413,8 +429,11 @@ Model & Ages 2--39 & Ages 40--99 & $h = 1$ & $h = 16$ & Med.\ log-RMSE \\
 \texttt{Wave-PDE-Const}      &    2.1 &    1.6 &   32.8 &    0.3 & 0.2604 \\
 \texttt{Li-Lee}              &    2.8 &   14.2 &    6.5 &    3.2 & 0.2672 \\
 \texttt{LG-AutoRegNet}       &   54.1 &   58.3 &   90.2 &   41.5 & 0.2754 \\
+\texttt{Li-Lee-JO}           &   51.8 &  108.4 &   89.1 &   51.0 & 0.2883 \\
+\texttt{LC-Full-JO}          &   65.4 &  111.2 &   92.8 &   62.6 & 0.2942 \\
 \texttt{LC-Recent}           &   22.1 &   33.4 &   18.1 &   31.5 & 0.2977 \\
 \texttt{LC-Full}             &    7.1 &   18.3 &    8.2 &   10.4 & 0.3100 \\
+\texttt{LC-Recent-JO}        &   76.3 &  122.1 &   93.3 &   84.6 & 0.3225 \\
 \texttt{MP-EmbedNet}         &    0.4 &    5.0 &    0.8 &    0.4 & 0.3389 \\
 \texttt{Naive-Last}          &   60.4 &  105.7 &   92.0 &   55.7 & 0.3686 \\
 \texttt{BlackBox-MLP}        &    0.3 & $<0.1$ &    0.4 &    0.2 & 0.3974 \\
@@ -424,7 +443,7 @@ Model & Ages 2--39 & Ages 40--99 & $h = 1$ & $h = 16$ & Med.\ log-RMSE \\
 
 At adult ages ($40$--$99$) the three PDE variants produce markedly smooth profiles, at $0.7$--$1.6\%$ of observed roughness against $14.2\%$ for \texttt{Li-Lee}, $18.3$--$33.4\%$ for the Lee--Carter fits and $5.0\%$ for \texttt{MP-EmbedNet}. Only \texttt{BlackBox-MLP} is smoother, and its two-input network is also the least accurate model, which illustrates that smoothness is useful only alongside accuracy.
 
-The smoothness of the PDE forecasts is not uniform across horizons. Every PDE forecast starts from the observed year-$2000$ curve and so inherits that year's sampling noise: at $h = 1$ the PDE profiles retain $28$--$33\%$ of observed roughness, four to five times the $6.5\%$ of \texttt{Li-Lee}, whose loadings are estimated from the whole training history. Age diffusion then damps this noise, and by $h = 16$ the PDE profiles fall to $0.3\%$ of observed roughness, roughly ten times smoother than \texttt{Li-Lee} ($3.2\%$). \texttt{LG-AutoRegNet}, which is also anchored at $2000$ but rolls forward autoregressively without a diffusion term, keeps $90\%$ of observed roughness at $h = 1$ and still $42\%$ at $h = 16$. In time, by contrast, every model produces trajectories that are effectively smooth, so the year-to-year roughness of the observed surface is sampling noise.
+The smoothness of the PDE forecasts is not uniform across horizons. Every PDE forecast starts from the observed year-$2000$ curve and so inherits that year's sampling noise: at $h = 1$ the PDE profiles retain $28$--$33\%$ of observed roughness, four to five times the $6.5\%$ of \texttt{Li-Lee}, whose loadings are estimated from the whole training history. Age diffusion then damps this noise, and by $h = 16$ the PDE profiles fall to $0.3\%$ of observed roughness, roughly ten times smoother than \texttt{Li-Lee} ($3.2\%$). \texttt{LG-AutoRegNet}, which is also anchored at $2000$ but rolls forward autoregressively without a diffusion term, keeps $90\%$ of observed roughness at $h = 1$ and still $42\%$ at $h = 16$; the jump-off variants of the factor models, which add their projected change to the raw anchor, keep $89$--$93\%$ at $h = 1$ and $51$--$85\%$ at $h = 16$. In time, by contrast, every model produces trajectories that are effectively smooth, so the year-to-year roughness of the observed surface is sampling noise.
 
 Figure~\ref{fig:profiles} shows the mechanism directly. Ireland Male records zero deaths at ages $8$ and $13$ in $2000$, which enter the anchor at the floor $\ln 10^{-6} = -13.8$. \texttt{Wave-PDE-Global} begins $2001$ at $-12.1$ and $-11.8$ at those ages and relaxes by $2016$ to $-10.2$ and $-9.6$ (observed: $-10.5$ and $-9.0$), whereas \texttt{LG-AutoRegNet} stays close to the floor ($-13.4$ and $-13.2$) throughout and \texttt{Li-Lee} is unaffected ($-9.7$ and $-9.4$ in $2001$). Elsewhere the PDE profiles preserve the young-adult accident hump and the adult Gompertz slope. Valuation-date anchoring therefore cuts both ways: it removes the level offsets seen for the unanchored \texttt{MP-EmbedNet} (Figure~\ref{fig:cases}), but it carries anchor-year noise into short-horizon forecasts, most visibly for small populations.
 
@@ -491,7 +510,7 @@ Sex & Candidate Law & $k$ & $[c_{\mathrm{const}},\,c_x,\,c_{x^2},\,c_{\mathrm{ga
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{../plots/fig4_benchmark_and_profiles.png}
-\caption{\textbf{(a)} Ten-model holdout median log-RMSE with $95\%$ bootstrap CIs (annotated with mean $e_0$ MAE) across all $42$ populations ($2001$--$2016$, ages $0$--$99$). Teal denotes \texttt{Wave-PDE-Global}; dark navy, single-population PDEs; amber, controlled Richman-lineage neural adaptations; crimson, unpooled \texttt{BlackBox-MLP}. \textbf{(b)} Full $42$-population 1D profile-likelihood audit on constant adult wave speed $v_{0,c}$ ($34/42$ interior minima, $8/42$ lower boundary, $0/42$ upper).}
+\caption{\textbf{(a)} Thirteen-model holdout median log-RMSE with $95\%$ bootstrap CIs (annotated with mean $e_0$ MAE) across all $42$ populations ($2001$--$2016$, ages $0$--$99$). Teal denotes \texttt{Wave-PDE-Global}; dark navy, single-population PDEs; amber, controlled Richman-lineage neural adaptations; crimson, unpooled \texttt{BlackBox-MLP}; slate, classical factor models, hatched for their jump-off (\texttt{-JO}) variants. \textbf{(b)} Full $42$-population 1D profile-likelihood audit on constant adult wave speed $v_{0,c}$ ($34/42$ interior minima, $8/42$ lower boundary, $0/42$ upper).}
 \label{fig:fig4}
 \end{figure}
 
@@ -505,7 +524,7 @@ Figure~\ref{fig:fig4}(b) audits practical identifiability of $v_{0,c}$ under \te
 
 \subsection{Practical Implications and Recommendations}
 
-Comparing our advection--diffusion--reaction PDE family directly against classical factor models and controlled adaptations of Richman and coauthors~\cite{richman2021deep, perla2021ts, perla2024localglm} yields three concrete implications for actuarial modelling. First, \emph{state-anchored transport physics complements multi-population deep learning}: whereas \texttt{MP-EmbedNet} captures unbiased linear longevity drift ($-0.47\%$ signed $a_{65}$ bias, zero inversions) without anchoring at year $2000$ and \texttt{LG-AutoRegNet} anchors smoothly yet drifts into $2{,}008$ adult inversions over $16$ autoregressive steps, \texttt{Wave-PDE-Global} unifies valuation-date anchoring, linear-like longevity extrapolation, and smooth monotonicity in just $5.0$ effective parameters per population. Second, \emph{structural parsimony protects the annuity tail}: across ages $85$--$99$, \texttt{Wave-PDE-Const} cuts raw-rate MSE to $11.77$ versus $66.32$ (\texttt{MP-EmbedNet}) and $469.54$ (\texttt{LC-Full}), providing an essential sanity check before adding neural flexibility. Third, \emph{governance aligns naturally with Solvency~II}: alongside the glass-box additive weights of \texttt{LocalGLMnet}~\cite{perla2024localglm}, an explicit physical wave speed $v(x,t)$ and country multiplier $\alpha_c$ give actuarial committees an immediately auditable statement of assumed biological-age postponement per calendar year.
+Comparing our advection--diffusion--reaction PDE family directly against classical factor models and controlled adaptations of Richman and coauthors~\cite{richman2021deep, perla2021ts, perla2024localglm} yields three concrete implications for actuarial modelling. First, \emph{state-anchored transport physics complements multi-population deep learning}: whereas \texttt{MP-EmbedNet} captures unbiased linear longevity drift ($-0.47\%$ signed $a_{65}$ bias, zero inversions) without anchoring at year $2000$ and \texttt{LG-AutoRegNet} anchors smoothly yet drifts into $2{,}008$ adult inversions over $16$ autoregressive steps, \texttt{Wave-PDE-Global} unifies valuation-date anchoring, linear-like longevity extrapolation, and smooth monotonicity in just $5.0$ effective parameters per population. The jump-off variants show that the anchor helps only alongside diffusion: the same observed start added to Lee--Carter or Li--Lee projections carries its sampling noise forward and does not close the gap. Second, \emph{structural parsimony protects the annuity tail}: across ages $85$--$99$, \texttt{Wave-PDE-Const} cuts raw-rate MSE to $11.77$ versus $66.32$ (\texttt{MP-EmbedNet}) and $469.54$ (\texttt{LC-Full}), providing an essential sanity check before adding neural flexibility. Third, \emph{governance aligns naturally with Solvency~II}: alongside the glass-box additive weights of \texttt{LocalGLMnet}~\cite{perla2024localglm}, an explicit physical wave speed $v(x,t)$ and country multiplier $\alpha_c$ give actuarial committees an immediately auditable statement of assumed biological-age postponement per calendar year.
 
 \subsection{Study Limitations}
 
@@ -535,6 +554,11 @@ W.~M. Makeham.
 R.~D. Lee and L.~R. Carter.
 \newblock Modeling and forecasting U.S.\ mortality.
 \newblock \emph{Journal of the American Statistical Association}, 87(419):659--671, 1992.
+
+\bibitem{leemiller2001}
+R.~Lee and T.~Miller.
+\newblock Evaluating the performance of the Lee--Carter method for forecasting mortality.
+\newblock \emph{Demography}, 38(4):537--549, 2001.
 
 \bibitem{lilee2005}
 N.~Li and R.~Lee.
