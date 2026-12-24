@@ -418,6 +418,103 @@ def summarise_shape() -> list[dict]:
     return out
 
 
+def summarise_hump_masks(rows: list[dict]) -> list[dict]:
+    """Hump-preserving gating masks (scripts/run_hump_masks.jl).
+
+    For each model, mask variant and split: median log-RMSE, mean e0 and a65 MAE,
+    median absolute hump error (all 42 populations and by sex), median signed male
+    hump error, median peak-age shift and slope ratio, and roughness relative to
+    the default masks. Each model's variant is selected on validation by the mean
+    of its median log-RMSE and median absolute hump error, each as a ratio to the
+    default masks (ties keep the default). On test the selected variant is compared
+    with the default by paired Wilcoxon tests on log-RMSE and absolute hump error
+    (one Holm family).
+    """
+    path = RES_DIR / "hump_masks_per_pop.csv"
+    if not path.exists():
+        return []
+    with path.open("r", encoding="utf-8") as f:
+        rs = list(csv.DictReader(f))
+    for r in rs:
+        for k in ("log_rmse", "e0_mae", "a65_mae_pct", "hump_excess", "obs_hump_excess", "adult_slope",
+                  "obs_adult_slope", "rough_age_end", "rough_age_40_99"):
+            r[k] = float(r[k])
+        r["herr"] = r["hump_excess"] - r["obs_hump_excess"]
+    # Consistency: default masks on test reproduce the benchmark and shape-check rows
+    ppm = {(r["country"], r["sex"], r["model"]): r["log_rmse"] for r in rows}
+    shp = {}
+    if (RES_DIR / "shape_per_pop.csv").exists():
+        with (RES_DIR / "shape_per_pop.csv").open("r", encoding="utf-8") as f:
+            shp = {(r["country"], r["sex"], r["model"]): float(r["hump_excess"]) for r in csv.DictReader(f) if r["horizon"] == "16"}
+    dflt = [r for r in rs if r["split"] == "test" and r["variant"] == "default"]
+    n_rmse = sum(abs(r["log_rmse"] - ppm[(r["country"], r["sex"], r["model"])]) < 5e-7 for r in dflt)
+    n_hump = sum(abs(r["hump_excess"] - shp.get((r["country"], r["sex"], r["model"]), float("nan"))) < 5e-7 for r in dflt)
+    variants = list(dict.fromkeys(r["variant"] for r in rs))
+    sel = lambda split, model, v: [r for r in rs if r["split"] == split and r["model"] == model and r["variant"] == v]
+    out, tests = [], []
+    for model in ("Wave-PDE-Global", "Wave-PDE-Const"):
+        stat = {}
+        for split in ("validation", "test"):
+            base = sel(split, model, "default")
+            for v in variants:
+                g = sel(split, model, v)
+                rec = {"model": model, "split": split, "variant": v,
+                       "median_log_rmse": float(np.median([r["log_rmse"] for r in g])),
+                       "mean_e0_mae": float(np.mean([r["e0_mae"] for r in g])),
+                       "mean_a65_mae_pct": float(np.mean([r["a65_mae_pct"] for r in g])),
+                       "median_abs_hump_error": float(np.median([abs(r["herr"]) for r in g])),
+                       "median_abs_hump_error_female": float(np.median([abs(r["herr"]) for r in g if r["sex"] == "Female"])),
+                       "median_abs_hump_error_male": float(np.median([abs(r["herr"]) for r in g if r["sex"] == "Male"])),
+                       "median_hump_error_male": float(np.median([r["herr"] for r in g if r["sex"] == "Male"])),
+                       "median_peak_shift": float(np.median([int(r["peak_age"]) - int(r["obs_peak_age"]) for r in g])),
+                       "median_slope_ratio": float(np.median([r["adult_slope"] / r["obs_adult_slope"] for r in g])),
+                       "rough_end_vs_default": float(np.median([r["rough_age_end"] for r in g]) / np.median([r["rough_age_end"] for r in base])),
+                       "rough_40_99_vs_default": float(np.median([r["rough_age_40_99"] for r in g]) / np.median([r["rough_age_40_99"] for r in base]))}
+                stat[(split, v)] = rec
+        d = stat[("validation", "default")]
+        for v in variants:
+            r = stat[("validation", v)]
+            r["composite_score"] = (r["median_log_rmse"] / d["median_log_rmse"] + r["median_abs_hump_error"] / d["median_abs_hump_error"]) / 2
+        best = min(variants, key=lambda v: (round(stat[("validation", v)]["composite_score"], 12), v != "default"))
+        for (split, v), rec in stat.items():
+            rec["selected"] = v == best
+            out.append(rec)
+        if best != "default":
+            a = {(r["country"], r["sex"]): r for r in sel("test", model, best)}
+            b = {(r["country"], r["sex"]): r for r in sel("test", model, "default")}
+            for metric, key in (("log-RMSE", lambda r: r["log_rmse"]), ("|hump error|", lambda r: abs(r["herr"]))):
+                ks = sorted(a)
+                dd = np.array([key(a[k]) - key(b[k]) for k in ks])
+                wins, losses = int(np.sum(dd < 0)), int(np.sum(dd > 0))
+                tests.append({"comparison": f"{model} [{best}] vs [default]: {metric}", "median_diff": float(np.median(dd)),
+                              "wins": wins, "losses": losses,
+                              "wilcoxon_p": float(stats.wilcoxon(dd).pvalue) if wins + losses > 0 else 1.0})
+    for rec, adj in zip(tests, holm_adjust([t["wilcoxon_p"] for t in tests])):
+        rec["wilcoxon_p_holm"] = adj
+    keys = list(out[0].keys())
+    for r in out:
+        r.setdefault("composite_score", "")
+    with (RES_DIR / "hump_masks_summary.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=keys + ["selected"] if "selected" not in keys else keys, lineterminator="\n")
+        w.writeheader()
+        w.writerows(out)
+    if tests:
+        with (RES_DIR / "hump_masks_paired_tests.csv").open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(tests[0].keys()), lineterminator="\n")
+            w.writeheader()
+            w.writerows(tests)
+    print(f"\n=== HUMP-PRESERVING MASKS (default test rows reproduce {n_rmse}/{len(dflt)} benchmark and {n_hump}/{len(dflt)} shape-check values) ===")
+    for r in out:
+        flag = " *" if r["selected"] else ""
+        comp = f" score={r['composite_score']:.3f}" if r["split"] == "validation" else ""
+        print(f"  {r['model']:16s} {r['split']:10s} {r['variant']:7s}{flag:2s} logRMSE={r['median_log_rmse']:.4f} |hump|={r['median_abs_hump_error']:.3f} "
+              f"(F {r['median_abs_hump_error_female']:.3f}, M {r['median_abs_hump_error_male']:.3f}) Merr={r['median_hump_error_male']:+.3f} "
+              f"peak={r['median_peak_shift']:+.0f} slope={r['median_slope_ratio']:.3f} e0={r['mean_e0_mae']:.2f} rough40={r['rough_40_99_vs_default']:.2f}{comp}")
+    for t in tests:
+        print(f"  {t['comparison']:52s} | med={t['median_diff']:+.4f} | wins={t['wins']}/42 | p_W(H)={t['wilcoxon_p_holm']:.4g}")
+    return out
+
+
 SMOOTH_METRICS = ["rough_age", "rough_age_2_39", "rough_age_40_99", "rough_age_h1", "rough_age_h16",
                   "rough_time"]
 
@@ -555,6 +652,7 @@ def main() -> None:
     summarise_anchors(rows)
     summarise_multistart(rows)
     summarise_shape()
+    summarise_hump_masks(rows)
 
 
 if __name__ == "__main__":
