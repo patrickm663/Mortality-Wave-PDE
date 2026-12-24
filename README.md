@@ -36,6 +36,14 @@ All figures below come directly from [`results/summary_overall.csv`](results/sum
 
 The `-JO` rows are jump-off variants (Lee & Miller, 2001) of the factor models: they start from the observed year-2000 curve, as the PDEs do, and add each model's projected change. Anchoring alone does not close the gap: `Wave-PDE-Global` still beats `LC-Full-JO`, `LC-Recent-JO` and `Li-Lee-JO` on 41, 40 and 35 of 42 populations (Holm-adjusted Wilcoxon $p \le 9.1 \times 10^{-6}$). Jump-off anchoring removes `LC-Full`'s old-age raw-rate blow-up (70.75 → 3.22) but makes `LC-Recent` and `Li-Lee` worse, because the raw 2000 curve's sampling noise is carried through all 16 years (3,305–4,050 adult inversions).
 
+### Validation-Split Tuning
+
+The PDE settings (regularisation, gating masks, wave-speed prior, optimiser budgets) were chosen during development that could see the 2001–2016 holdout, so they were re-selected without it: fit on 1950–1990, forecast 1991–2000 from the observed 1990 curve, vary each setting one at a time, and keep the configuration with the lowest median validation log-RMSE ([`results/validation_grid.csv`](results/validation_grid.csv)).
+
+- **Low sensitivity:** every single-setting change moves `Wave-PDE-Global`'s median validation error by under 3%; `Wave-PDE-Const` moves even less. Combining the per-setting winners did not help.
+- **Selected:** twice the optimiser iterations for `Wave-PDE-Global`, and an adult-mask width of 4 for `Wave-PDE-Const`.
+- **Holdout:** the validated `Wave-PDE-Global` has median log-RMSE 0.2553 [0.2213, 0.2939] (default 0.2513), but beats the default on 28/42 populations (Holm-adjusted Wilcoxon $p = 0.031$) and cuts $e_0$ MAE from 0.68 to 0.54 years and $a_{65}$ MAE from 2.41% to 2.04%. It stays statistically tied with `Li-Lee` (25/42 wins, $p = 0.050$). The published results are not an artefact of tuning on the holdout ([`results/validation_summary.csv`](results/validation_summary.csv), [`results/validation_paired_tests.csv`](results/validation_paired_tests.csv)).
+
 ### Learnt Year-2000 Global Adult Wave-Speed Formulae (STLSQ, ages 40–99)
 
 Over the basis $\Phi(x) = [1,\; \tilde{x}_a,\; \tilde{x}_a^2,\; \exp(-((x-65)/12)^2)]$ with $\tilde{x}_a = (x-65)/25$, sparse regression ([`results/sindy_wave_laws.csv`](results/sindy_wave_laws.csv)) zeroes out the mid-life Gaussian peak at age 65 ($R^2 \le 0.014$) and retains a three-term concave quadratic in both sexes:
@@ -78,7 +86,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 ├── Project.toml                         # Portable Julia dependencies (no local paths)
 ├── paper/
 │   ├── mortality_wave_pde.tex           # Self-contained arXiv preprint source
-│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (18 pages)
+│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (19 pages)
 ├── src/
 │   └── MortalityWavePDE.jl              # ADR PDE solver, block-separable grad_g!, SVD & STLSQ
 ├── scripts/
@@ -87,6 +95,8 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 │   ├── run_hmd_benchmark.jl             # Trains PDE + classical baselines & profile audit
 │   ├── run_richman_baselines.jl         # Controlled MP-EmbedNet & LG-AutoRegNet baselines
 │   ├── run_jumpoff_baselines.jl         # Lee–Miller jump-off variants of LC-Full, LC-Recent & Li-Lee
+│   ├── run_validation_split.jl          # Re-selects PDE settings on a 1950–1990 / 1991–2000 split
+│   ├── run_validated_refit.jl           # Holdout metrics for the validation-selected settings
 │   ├── summarise_results.py             # Builds summary, sex, paired-test & smoothness CSVs
 │   └── make_figures.py                  # Generates the six 300-DPI manuscript figures
 ├── data/
@@ -109,6 +119,8 @@ julia --project=. scripts/verify_and_synthetic.jl
 julia --project=. scripts/run_hmd_benchmark.jl
 julia --project=. scripts/run_richman_baselines.jl
 julia --project=. scripts/run_jumpoff_baselines.jl
+julia --project=. scripts/run_validation_split.jl   # ~75 min on a phone
+julia --project=. scripts/run_validated_refit.jl
 
 # 3. Summarise metrics, build figures, and compile the preprint
 python3 scripts/summarise_results.py
