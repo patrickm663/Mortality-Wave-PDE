@@ -70,6 +70,15 @@ Every anchored model inherits its starting curve's sampling noise, so nine smoot
 - **The conclusions hold for every seed:** over all 42 populations the median log-RMSE ranges 0.2500–0.2642, below `Li-Lee`'s 0.2672 for all 20 seed pairs but never significantly different from it, and $e_0$ MAE ranges 0.61–0.74 years against `Li-Lee`'s 1.29. The published 0.2513 is on the favourable side; a typical seed gives about 0.257.
 - **Training loss is a poor guide:** its rank correlation with holdout error is +0.36 for women and -0.65 for men. The lowest-loss fit per sex (median 0.2536, $e_0$ MAE 0.63) and the 20-fit ensemble (0.2559, 0.66) trade a little median accuracy for better actuarial accuracy than the published fit (0.2513, 0.68).
 
+### Preservation of Age Structure
+
+Does diffusion erode genuine age structure? For every population, model and horizon, the young-adult accident hump's height above the adult Gompertz line, its peak age, and the adult (40–90) slope were measured on the forecast and on the observed curve in the same year, both lightly smoothed the same way ([`results/shape_summary.csv`](results/shape_summary.csv)).
+
+- **Male accident hump understated:** `Wave-PDE-Global`'s male hump excess falls from 1.25 at $h=1$ to 0.95 at $h=16$ while the observed hump stays near 1.15 (median error -0.17 log units, a hump about 15% too low). All three PDEs show this, and their hump peak drifts about a year older, consistent with the adult advection mask still acting at reduced strength at ages 20–30.
+- **Female hump preserved** by the pooled and UDE fits; `Wave-PDE-Const` understates it.
+- **Adult slope:** `Wave-PDE-Global` flattens it by 4–5% by 2016 (from its age-increasing wave speed, not from diffusion); the other PDEs stay within 1–2%.
+- **No worse in absolute terms:** the PDEs' hump errors are a bias rather than noise, and at $h=16$ `Wave-PDE-Global`'s absolute hump error is smaller than `Naive-Last`'s in 22/42 populations and than `Li-Lee`'s in 27/42 (not significant).
+
 ### Learnt Year-2000 Global Adult Wave-Speed Formulae (STLSQ, ages 40–99)
 
 Over the basis $\Phi(x) = [1,\; \tilde{x}_a,\; \tilde{x}_a^2,\; \exp(-((x-65)/12)^2)]$ with $\tilde{x}_a = (x-65)/25$, sparse regression ([`results/sindy_wave_laws.csv`](results/sindy_wave_laws.csv)) zeroes out the mid-life Gaussian peak at age 65 ($R^2 \le 0.014$) and retains a three-term concave quadratic in both sexes:
@@ -115,7 +124,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 ├── Manifest.toml                        # Exact package versions used for the results (Julia 1.13.5)
 ├── paper/
 │   ├── mortality_wave_pde.tex           # Self-contained arXiv preprint source
-│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (22 pages)
+│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (23 pages)
 ├── src/
 │   └── MortalityWavePDE.jl              # ADR PDE solver, block-separable grad_g!, SVD & STLSQ
 ├── scripts/
@@ -128,6 +137,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 │   ├── run_validated_refit.jl           # Holdout metrics for the validation-selected settings
 │   ├── run_anchor_smoothing.jl          # Raw vs smoothed forecast anchors for all anchored models
 │   ├── run_multistart_global.jl         # Wave-PDE-Global refitted from 20 seeds per sex
+│   ├── run_shape_check.jl               # Accident-hump and adult-slope preservation by horizon
 │   ├── check_reproducibility.jl         # CI check: re-fits 9 quick models and compares with committed results
 │   ├── summarise_results.py             # Builds summary, sex, paired-test & smoothness CSVs
 │   └── make_figures.py                  # Generates the six 300-DPI manuscript figures
@@ -155,6 +165,7 @@ julia --project=. scripts/run_validation_split.jl   # ~75 min on a phone
 julia --project=. scripts/run_validated_refit.jl
 julia --project=. scripts/run_anchor_smoothing.jl  # ~65 min on a phone
 julia --project=. scripts/run_multistart_global.jl  # ~25 min on a phone
+julia --project=. scripts/run_shape_check.jl        # ~13 min on a phone
 
 # 3. Summarise metrics, build figures, and compile the preprint
 python3 scripts/summarise_results.py
