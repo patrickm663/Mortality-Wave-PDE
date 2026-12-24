@@ -42,6 +42,27 @@ Over the basis $\Phi(x) = [1,\; \tilde{x}_a,\; \tilde{x}_a^2,\; \exp(-((x-65)/12
 
 Each country's physical postponement speed (years of biological ageing postponed per calendar year) is scaled via $v_c(x, t) = \alpha_c\,v_{\mathrm{glob}}(x, t)$ ([`results/country_wave_multipliers.csv`](results/country_wave_multipliers.csv)).
 
+### Forecast Smoothness
+
+Accuracy averages over cells, so we also measure how smooth each forecast age profile is: the mean squared second age-difference of $\ln \hat{m}_{x,t}$ over ages 2–99 (excluding the genuine drop from age 0 to 1), reported as a share of the roughness of the observed holdout data ([`results/smoothness_summary.csv`](results/smoothness_summary.csv), per population in [`results/smoothness_metrics.csv`](results/smoothness_metrics.csv)). Observed rates include sampling noise, so a share below 100% means smoother than the raw data, not more accurate.
+
+| Model | Ages 2–39 | Ages 40–99 | $h=1$ (2001) | $h=16$ (2016) | Med. log-RMSE |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `Wave-PDE-Global` | 2.2% | 0.7% | 28.3% | 0.3% | 0.2513 |
+| `Wave-PDE-UDE` | 2.2% | 1.4% | 30.7% | 0.3% | 0.2589 |
+| `Wave-PDE-Const` | 2.1% | 1.6% | 32.8% | 0.3% | 0.2604 |
+| `Li-Lee` | 2.8% | 14.2% | 6.5% | 3.2% | 0.2672 |
+| `LG-AutoRegNet` | 54.1% | 58.3% | 90.2% | 41.5% | 0.2754 |
+| `LC-Recent` | 22.1% | 33.4% | 18.1% | 31.5% | 0.2977 |
+| `LC-Full` | 7.1% | 18.3% | 8.2% | 10.4% | 0.3100 |
+| `MP-EmbedNet` | 0.4% | 5.0% | 0.8% | 0.4% | 0.3389 |
+| `Naive-Last` | 60.4% | 105.7% | 92.0% | 55.7% | 0.3686 |
+| `BlackBox-MLP` | 0.3% | <0.1% | 0.4% | 0.2% | 0.3974 |
+
+- **Adult ages:** the PDE forecasts are the smoothest of the accurate models, at 0.7–1.6% of observed roughness against 14.2% for `Li-Lee` and 18–33% for Lee–Carter. Only `BlackBox-MLP` is smoother, and it is also the least accurate.
+- **Short horizons:** every PDE forecast starts from the observed year-2000 curve and inherits its noise, keeping 28–33% of observed roughness at $h=1$ (four to five times `Li-Lee`). Age diffusion removes it, and by $h=16$ the PDEs are about ten times smoother than `Li-Lee`. `LG-AutoRegNet`, also anchored but without diffusion, keeps 90% at $h=1$ and 42% at $h=16$.
+- **Example:** Ireland Male has zero deaths at ages 8 and 13 in 2000, which enter the anchor at the floor $\ln 10^{-6}$. `Wave-PDE-Global` diffuses these spikes away by 2016, whereas `LG-AutoRegNet` carries them through the whole horizon (Figure 3 in the paper, [`plots/fig5_forecast_age_profiles.png`](plots/fig5_forecast_age_profiles.png); age curves for the four case-study populations in [`results/forecast_age_curves.csv`](results/forecast_age_curves.csv)).
+
 ## Repository Layout
 
 ```text
@@ -49,7 +70,7 @@ Each country's physical postponement speed (years of biological ageing postponed
 ├── Project.toml                         # Portable Julia dependencies (no local paths)
 ├── paper/
 │   ├── mortality_wave_pde.tex           # Self-contained arXiv preprint source
-│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (14 pages)
+│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (17 pages)
 ├── src/
 │   └── MortalityWavePDE.jl              # ADR PDE solver, block-separable grad_g!, SVD & STLSQ
 ├── scripts/
@@ -57,12 +78,12 @@ Each country's physical postponement speed (years of biological ageing postponed
 │   ├── verify_and_synthetic.jl          # Solver/AD verification & synthetic twin recovery
 │   ├── run_hmd_benchmark.jl             # Trains PDE + classical baselines & profile audit
 │   ├── run_richman_baselines.jl         # Controlled MP-EmbedNet & LG-AutoRegNet baselines
-│   ├── summarise_results.py             # Builds canonical summary, age-band, sex & test CSVs
-│   └── make_figures.py                  # Generates the four 300-DPI manuscript figures
+│   ├── summarise_results.py             # Builds summary, sex, paired-test & smoothness CSVs
+│   └── make_figures.py                  # Generates the six 300-DPI manuscript figures
 ├── data/
 │   └── hmd_cohort_summary.csv           # Panel coverage summary (raw HMD CSVs excluded)
 ├── results/                             # Canonical verification, benchmark & STLSQ CSVs
-└── plots/                               # Manuscript PNG figures (fig1–fig4)
+└── plots/                               # Manuscript PNG figures (fig1–fig6)
 ```
 
 ## Reproducing the Results
@@ -89,7 +110,7 @@ All Julia benchmarks run on CPU with `OrdinaryDiffEqTsit5` and `ForwardDiff` (no
 
 ## Known Limitations & v2 Roadmap
 
-The v1 working paper is explicitly exploratory. Key gaps identified during internal review form the roadmap for a stronger v2 revision:
+The v1 working paper is explicitly exploratory. Key gaps identified during internal review form the roadmap below. Further improvements from the December 2026 review, including the forecast-smoothness follow-ups, are tracked in [TODO.md](TODO.md). Together they form the roadmap for a stronger v2 revision:
 
 1. **Advection–drift collinearity in `Wave-PDE-Global`:** On the adult Gompertz wall, horizontal advection ($-\alpha_c v_{\mathrm{glob}}\partial_x u$) and constant vertical drift ($-r_{\infty,c}$) are nearly collinear, allowing extreme multipliers (such as Finland Male at $\alpha_c = 1.83$ with $r_{\infty,c} = -0.0193$) that also hit the hard `min(..., 1.0)` velocity clamp. The current profile-likelihood audit covers `Wave-PDE-Const` only; v2 should run a 2D identifiability audit on `Wave-PDE-Global` directly and evaluate constraining $r_{\infty,c}$ or applying hierarchical shrinkage on $\alpha_c$.
 2. **Closed-loop symbolic verification:** STLSQ is currently fitted post hoc to the year-$2000$ slice of $v_{\mathrm{glob}}(x,t)$. Refitting a closed-loop `Wave-PDE-Symbolic` model with the quadratic plugged back into the PDE, distilling $(x,t)$ jointly, and running multi-seed stability checks will confirm whether the shape is structural rather than architecture-dependent.
