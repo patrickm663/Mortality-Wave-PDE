@@ -21,6 +21,7 @@ export fit_lee_carter, fit_li_lee, fit_blackbox_mlp
 export fit_wave_const, fit_wave_age_ude, fit_wave_ude, fit_wave_global
 export global_wave_field, compute_life_metrics_0_99, count_adult_inversions
 export sindy_wave_basis, fit_stlsq_wave, compare_wave_candidates
+export merge_csv
 
 const COUNTRIES = [
     "AUS", "AUT", "BEL", "BGR", "CAN", "CHE", "CZE",
@@ -822,6 +823,29 @@ function compare_wave_candidates(ages::AbstractVector{<:Real}, y::Vector{Float64
         end
     end
     return rows
+end
+
+"""
+    merge_csv(path, drop_col, drop_set, add_lines; header=nothing, prepend=false)
+
+Rewrite the CSV at `path`, dropping data rows whose `drop_col`-th field is in
+`drop_set` and adding `add_lines` (before the kept rows if `prepend`, otherwise
+after). Lets several scripts own disjoint rows of one results file. If `path`
+does not exist, `header` is used as the header line.
+"""
+function merge_csv(path::AbstractString, drop_col::Int, drop_set::Set{String}, add_lines::Vector{String};
+                   header::Union{Nothing,AbstractString}=nothing, prepend::Bool=false)
+    existing = isfile(path) ? readlines(path) : String[]
+    hdr = isempty(existing) ? header : existing[1]
+    hdr === nothing && error("merge_csv: $path does not exist and no header was given")
+    kept = String[l for l in @view(existing[2:end])
+                  if !isempty(strip(l)) && !(split(l, ",")[drop_col] in drop_set)]
+    rows = prepend ? vcat(add_lines, kept) : vcat(kept, add_lines)
+    open(path, "w") do io
+        println(io, hdr)
+        foreach(l -> println(io, l), rows)
+    end
+    return nothing
 end
 
 end # module

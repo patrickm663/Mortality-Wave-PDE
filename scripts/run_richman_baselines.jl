@@ -577,17 +577,6 @@ for (s_id, sex, g_val, M_raw_all, U_all) in ((1, "Female", 0.0, Mf_raw, Uf), (2,
     end
 end
 
-function merge_csv(path::AbstractString, drop_col::Int, drop_set::Set{String}, add_lines::Vector{String})
-    existing = readlines(path)
-    hdr = existing[1]
-    kept = [l for l in @view(existing[2:end]) if !isempty(strip(l)) && !(split(l, ",")[drop_col] in drop_set)]
-    open(path, "w") do io
-        println(io, hdr)
-        for l in kept; println(io, l); end
-        for l in add_lines; println(io, l); end
-    end
-end
-
 # 1. per_pop_metrics.csv (col 3 = model)
 merge_csv(joinpath(RES_DIR, "per_pop_metrics.csv"), 3, new_models, new_metric_lines)
 # 2. case_study_curves.csv (col 4 = model)

@@ -83,17 +83,20 @@ rel_g = maximum(abs.(Vector(g_ad_g) .- Vector(g_fd_g)) ./ max.(abs.(Vector(g_fd_
 @assert all(isfinite, g_ad_g) && rel_g < 1e-5 "Global AD failed: $rel_g"
 @printf("AD Wave-PDE-Global (3-country, 32 params): max_abs=%.2e  max_rel=%.2e  PASS\n", abs_g, rel_g)
 
-open(joinpath(RES_DIR, "verification_summary.csv"), "w") do io
-    println(io, "check,metric,value,threshold,status")
-    @printf(io, "Tsit5_vs_Gompertz_analytic,max_abs_diff,%.6e,1e-9,PASS\n", err_g)
-    @printf(io, "Tsit5_1e6_vs_1e10,max_abs_diff,%.6e,1e-5,PASS\n", err_6_10)
-    @printf(io, "Tsit5_1e8_vs_1e10,max_abs_diff,%.6e,1e-5,PASS\n", err_8_10)
-    @printf(io, "RK4_dt025_vs_Tsit5_ADR_UDE,max_abs_diff,%.6e,1e-4,PASS\n", err_rk4)
-    @printf(io, "AD_Wave_PDE_UDE,max_abs_err,%.6e,1e-5,PASS\n", abs_u)
-    @printf(io, "AD_Wave_PDE_UDE,max_rel_err,%.6e,1e-5,PASS\n", rel_u)
-    @printf(io, "AD_Wave_PDE_Global,max_abs_err,%.6e,1e-5,PASS\n", abs_g)
-    @printf(io, "AD_Wave_PDE_Global,max_rel_err,%.6e,1e-5,PASS\n", rel_g)
-end
+# Merge (not overwrite): run_richman_baselines.jl owns the Richman AD rows in this file.
+ver_rows = [
+    @sprintf("Tsit5_vs_Gompertz_analytic,max_abs_diff,%.6e,1e-9,PASS", err_g),
+    @sprintf("Tsit5_1e6_vs_1e10,max_abs_diff,%.6e,1e-5,PASS", err_6_10),
+    @sprintf("Tsit5_1e8_vs_1e10,max_abs_diff,%.6e,1e-5,PASS", err_8_10),
+    @sprintf("RK4_dt025_vs_Tsit5_ADR_UDE,max_abs_diff,%.6e,1e-4,PASS", err_rk4),
+    @sprintf("AD_Wave_PDE_UDE,max_abs_err,%.6e,1e-5,PASS", abs_u),
+    @sprintf("AD_Wave_PDE_UDE,max_rel_err,%.6e,1e-5,PASS", rel_u),
+    @sprintf("AD_Wave_PDE_Global,max_abs_err,%.6e,1e-5,PASS", abs_g),
+    @sprintf("AD_Wave_PDE_Global,max_rel_err,%.6e,1e-5,PASS", rel_g),
+]
+ver_owned = Set(String(split(l, ",")[1]) for l in ver_rows)
+merge_csv(joinpath(RES_DIR, "verification_summary.csv"), 1, ver_owned, ver_rows;
+          header="check,metric,value,threshold,status", prepend=true)
 
 println("\n=== 4. Synthetic Twin Recovery (Full 0-99 Lifespan, Gaussian Wave v*(x)) ===")
 v_true = [0.12 + 0.24 * exp(-((x - 65.0) / 12.0)^2) for x in AGES]
