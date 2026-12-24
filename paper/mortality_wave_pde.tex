@@ -63,6 +63,9 @@
 \newcommand{\sigmoid}{\operatorname{sigmoid}}
 \newcommand{\NN}{\mathcal{N}}
 
+% Let TeX loosen spacing on lines that would otherwise overflow (dense \texttt model names)
+\setlength{\emergencystretch}{2.5em}
+
 \begin{document}
 \thispagestyle{plain}
 
@@ -138,7 +141,7 @@ Third, Perla, Richman, Scognamiglio, and W\"uthrich~\cite{perla2024localglm} add
 \caption{Conceptual comparison of actuarial mortality-modelling paradigms. Note that our empirical evaluation implements lean, gradient-verified controlled adaptations (\texttt{MP-EmbedNet}, \texttt{LG-AutoRegNet}) of the Richman-lineage architectures on a uniform $21$-country HMD cohort rather than reproducing the original authors' full $38$-country Keras ensembles.}
 \label{tab:taxonomy}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}p{2.6cm}p{2.3cm}p{2.2cm}p{2.3cm}p{1.6cm}p{2.5cm}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.85cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{1.85cm}>{\raggedright\arraybackslash}p{2.5cm}@{}}
 \toprule
 Paradigm & Structural Mechanism & Multi-Pop.\ Sharing & Extrapolation Law & Eff.\ $p$/pop & Interpretability \\
 \midrule
@@ -248,7 +251,7 @@ RK4 ($\Delta t = 0.25$) vs.\ \texttt{Tsit5} ($10^{-10}$) & Max abs.\ diff. & $9.
 RK4 ($\Delta t = 0.50$) vs.\ \texttt{Tsit5} ($10^{-10}$) & Max abs.\ diff. & $4.85 \times 10^{-10}$ & $10^{-4}$ & PASS \\
 AD: \texttt{Wave-PDE-UDE} ($25$p) vs.\ central FDM & Max rel.\ error & $4.06 \times 10^{-10}$ & $10^{-5}$ & PASS \\
 AD: \texttt{Wave-PDE-Global} ($3$-country, $32$p) vs.\ FDM & Max rel.\ error & $1.19 \times 10^{-10}$ & $10^{-5}$ & PASS \\
-Block-separable \texttt{grad\_g!} ($32$p) vs.\ FDM & Max rel.\ error & $9.05 \times 10^{-10}$ & $10^{-6}$ & PASS \\
+Block-separable \texttt{grad\_g!} ($32$p) vs.\ FDM & Max rel.\ error & $1.19 \times 10^{-10}$ & $10^{-6}$ & PASS \\
 \texttt{MP-EmbedNet} analytical grad vs.\ central FD & Max rel.\ error & $4.49 \times 10^{-7}$  & $10^{-6}$ & PASS \\
 \texttt{LG-AutoRegNet} analytical grad vs.\ central FD & Max rel.\ error & $9.13 \times 10^{-10}$ & $10^{-6}$ & PASS \\
 \bottomrule
