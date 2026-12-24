@@ -77,9 +77,11 @@ def make_fig1() -> None:
     ax.axvspan(0, 30, color=LIGHT_BG, zorder=0)
     ax.text(15, -0.55, "Infant sink\n& youth hump", ha="center", va="top", fontsize=7.2, color=GREY)
     ax.text(69, -0.55, "Adult Gompertz\ntravelling wave", ha="center", va="top", fontsize=7.2, color=NAVY)
-    ax.annotate("", xy=(77, -3.5), xytext=(63, -3.5),
+    # Arrow and label sit in the clear band below the curves (all > -6 for ages >= 58)
+    # and above the legend, so they do not overlap any series.
+    ax.annotate("", xy=(78, -6.6), xytext=(62, -6.6),
                 arrowprops=dict(arrowstyle="->", color=NAVY, lw=1.5))
-    ax.text(70, -3.15, r"$v > 0$", ha="center", va="bottom", fontsize=8.0, color=NAVY)
+    ax.text(70, -6.85, r"$v > 0$", ha="center", va="top", fontsize=8.0, color=NAVY)
     ax.set_xlabel("Age $x$ (years)")
     ax.set_ylabel(r"Log central mortality rate $\ln m_{x,t}$")
     ax.set_title("(a) Full-Lifespan Mortality Dynamics (Ages 0–99)")
