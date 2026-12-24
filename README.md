@@ -62,6 +62,14 @@ Every anchored model inherits its starting curve's sampling noise, so nine smoot
 - **Jump-off factor models:** large gains (`Li-Lee-JO` 0.2883 → 0.2607, 34/42 populations). With smoothed anchors they tie `Wave-PDE-Global` on log-RMSE (21/42, $p = 1.0$) but still trail it on $e_0$ and $a_{65}$.
 - **Lag trade-off and the fix:** every model first chose a three-year average, which sits about a year behind 2000 and raises $e_0$ and $a_{65}$ errors on the holdout. Adding $e_0$ and $a_{65}$ to the validation criterion does not help, because on the 1991–2000 validation decade the lag *improves* them: its effect depends on whether improvement is accelerating. Excluding lagged anchors by construction and choosing among the raw curve and its age-only smoothings by a composite validation score (log-RMSE, $e_0$ and $a_{65}$, each relative to raw) improves every anchored model on the holdout with $e_0$ and $a_{65}$ unchanged: `Wave-PDE-Global` 0.2513 → 0.2486 (33/42 populations, no adult inversions), `Li-Lee-JO` 0.2883 → 0.2582. On these anchors the two are tied (23/42, $p = 0.68$), and the PDE keeps its $e_0$ and $a_{65}$ lead. The lag-free rule was prompted by the holdout result but also follows from first principles: a trailing average always lags a trend.
 
+### Seed Sensitivity of `Wave-PDE-Global`
+
+`Wave-PDE-Global` was refitted from 20 random seeds per sex with the published settings ([`results/multistart_summary.csv`](results/multistart_summary.csv), per population in [`results/multistart_per_pop.csv`](results/multistart_per_pop.csv)); the published seeds reproduce all 42 benchmark rows exactly.
+
+- **Population-level variability is real in both sexes:** every population's log-RMSE varies by more than 1% across seeds (up to 33% for women, 11% for men). The female median ranges 0.2607–0.2940, the male 0.2412–0.2527. The published seeds are typical (7th of 20 in both sexes).
+- **The conclusions hold for every seed:** over all 42 populations the median log-RMSE ranges 0.2500–0.2642, below `Li-Lee`'s 0.2672 for all 20 seed pairs but never significantly different from it, and $e_0$ MAE ranges 0.61–0.74 years against `Li-Lee`'s 1.29. The published 0.2513 is on the favourable side; a typical seed gives about 0.257.
+- **Training loss is a poor guide:** its rank correlation with holdout error is +0.36 for women and -0.65 for men. The lowest-loss fit per sex (median 0.2536, $e_0$ MAE 0.63) and the 20-fit ensemble (0.2559, 0.66) trade a little median accuracy for better actuarial accuracy than the published fit (0.2513, 0.68).
+
 ### Learnt Year-2000 Global Adult Wave-Speed Formulae (STLSQ, ages 40–99)
 
 Over the basis $\Phi(x) = [1,\; \tilde{x}_a,\; \tilde{x}_a^2,\; \exp(-((x-65)/12)^2)]$ with $\tilde{x}_a = (x-65)/25$, sparse regression ([`results/sindy_wave_laws.csv`](results/sindy_wave_laws.csv)) zeroes out the mid-life Gaussian peak at age 65 ($R^2 \le 0.014$) and retains a three-term concave quadratic in both sexes:
@@ -119,6 +127,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 │   ├── run_validation_split.jl          # Re-selects PDE settings on a 1950–1990 / 1991–2000 split
 │   ├── run_validated_refit.jl           # Holdout metrics for the validation-selected settings
 │   ├── run_anchor_smoothing.jl          # Raw vs smoothed forecast anchors for all anchored models
+│   ├── run_multistart_global.jl         # Wave-PDE-Global refitted from 20 seeds per sex
 │   ├── check_reproducibility.jl         # CI check: re-fits 9 quick models and compares with committed results
 │   ├── summarise_results.py             # Builds summary, sex, paired-test & smoothness CSVs
 │   └── make_figures.py                  # Generates the six 300-DPI manuscript figures
@@ -145,6 +154,7 @@ julia --project=. scripts/run_jumpoff_baselines.jl
 julia --project=. scripts/run_validation_split.jl   # ~75 min on a phone
 julia --project=. scripts/run_validated_refit.jl
 julia --project=. scripts/run_anchor_smoothing.jl  # ~65 min on a phone
+julia --project=. scripts/run_multistart_global.jl  # ~25 min on a phone
 
 # 3. Summarise metrics, build figures, and compile the preprint
 python3 scripts/summarise_results.py
