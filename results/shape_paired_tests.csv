@@ -1,0 +1,3 @@
+comparison,median_diff,wins,losses,wilcoxon_p,wilcoxon_p_holm
+|hump error| at h=16: Wave-PDE-Global vs Naive-Last,-0.043255999999999906,22,20,0.11584491614530634,0.198380731270845
+|hump error| at h=16: Wave-PDE-Global vs Li-Lee,-0.0301519999999999,27,15,0.0991903656354225,0.198380731270845

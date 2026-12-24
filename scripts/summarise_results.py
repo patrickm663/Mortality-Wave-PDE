@@ -349,6 +349,75 @@ def summarise_multistart(rows: list[dict]) -> list[dict]:
     return summary
 
 
+SHAPE_MODELS = ["Wave-PDE-Global", "Wave-PDE-UDE", "Wave-PDE-Const", "Li-Lee", "LC-Full", "Naive-Last"]
+
+
+def summarise_shape() -> list[dict]:
+    """Does diffusion flatten genuine age structure? (scripts/run_shape_check.jl)
+
+    For each model, sex and horizon: observed and forecast median hump excess (the
+    young-adult hump's height above the adult Gompertz line, in log units), the
+    median signed and absolute error of the forecast excess, the median shift in
+    hump peak age, and the median ratio of forecast to observed adult slope. Errors
+    are differences rather than ratios because some female humps are near zero.
+    At h = 16, paired Wilcoxon tests compare Wave-PDE-Global's absolute hump error
+    with Naive-Last's and Li-Lee's (one Holm family).
+    """
+    path = RES_DIR / "shape_per_pop.csv"
+    if not path.exists():
+        return []
+    with path.open("r", encoding="utf-8") as f:
+        rs = list(csv.DictReader(f))
+    for r in rs:
+        for k in ("hump_excess", "adult_slope", "obs_hump_excess", "obs_adult_slope"):
+            r[k] = float(r[k])
+        for k in ("horizon", "peak_age", "obs_peak_age"):
+            r[k] = int(r[k])
+    out = []
+    for m in SHAPE_MODELS:
+        for sex in ("Female", "Male"):
+            for h in (1, 8, 16):
+                sub = [r for r in rs if r["model"] == m and r["sex"] == sex and r["horizon"] == h]
+                d = np.array([r["hump_excess"] - r["obs_hump_excess"] for r in sub])
+                out.append({
+                    "model": m, "sex": sex, "horizon": h,
+                    "obs_median_hump_excess": float(np.median([r["obs_hump_excess"] for r in sub])),
+                    "fc_median_hump_excess": float(np.median([r["hump_excess"] for r in sub])),
+                    "median_hump_error": float(np.median(d)),
+                    "median_abs_hump_error": float(np.median(np.abs(d))),
+                    "median_peak_age_shift": float(np.median([r["peak_age"] - r["obs_peak_age"] for r in sub])),
+                    "median_slope_ratio": float(np.median([r["adult_slope"] / r["obs_adult_slope"] for r in sub])),
+                })
+    at16 = lambda m: {(r["country"], r["sex"]): abs(r["hump_excess"] - r["obs_hump_excess"])
+                      for r in rs if r["model"] == m and r["horizon"] == 16}
+    g = at16("Wave-PDE-Global")
+    tests = []
+    for base in ("Naive-Last", "Li-Lee"):
+        b = at16(base)
+        ks = sorted(g)
+        d = np.array([g[k] - b[k] for k in ks])
+        wins, losses = int(np.sum(d < 0)), int(np.sum(d > 0))
+        tests.append({"comparison": f"|hump error| at h=16: Wave-PDE-Global vs {base}", "median_diff": float(np.median(d)),
+                      "wins": wins, "losses": losses, "wilcoxon_p": float(stats.wilcoxon(d).pvalue)})
+    for rec, adj in zip(tests, holm_adjust([t["wilcoxon_p"] for t in tests])):
+        rec["wilcoxon_p_holm"] = adj
+    with (RES_DIR / "shape_summary.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(out[0].keys()), lineterminator="\n")
+        w.writeheader()
+        w.writerows(out)
+    with (RES_DIR / "shape_paired_tests.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(tests[0].keys()), lineterminator="\n")
+        w.writeheader()
+        w.writerows(tests)
+    print("\n=== AGE-SHAPE PRESERVATION (hump excess in log units; forecast minus observed) ===")
+    for r in out:
+        print(f"  {r['model']:16s} {r['sex']:6s} h={r['horizon']:2d} | obs {r['obs_median_hump_excess']:.3f} fc {r['fc_median_hump_excess']:.3f} | "
+              f"err {r['median_hump_error']:+.3f} |err| {r['median_abs_hump_error']:.3f} | peak shift {r['median_peak_age_shift']:+.1f} | slope ratio {r['median_slope_ratio']:.3f}")
+    for t in tests:
+        print(f"  {t['comparison']:52s} | med={t['median_diff']:+.3f} | smaller for Global in {t['wins']}/42 | p_W(H)={t['wilcoxon_p_holm']:.4g}")
+    return out
+
+
 SMOOTH_METRICS = ["rough_age", "rough_age_2_39", "rough_age_40_99", "rough_age_h1", "rough_age_h16",
                   "rough_time"]
 
@@ -485,6 +554,7 @@ def main() -> None:
     summarise_validation(rows)
     summarise_anchors(rows)
     summarise_multistart(rows)
+    summarise_shape()
 
 
 if __name__ == "__main__":
