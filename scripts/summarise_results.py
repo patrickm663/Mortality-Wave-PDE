@@ -80,6 +80,69 @@ def agg_rows(sub: list[dict], model: str) -> dict:
         "med_runtime_ms": float(np.median([r["runtime_ms"] for r in sub])),
     }
 
+def load_metric_rows(path: Path) -> list[dict]:
+    """Per-population metric rows (per_pop_metrics.csv format) with numeric fields converted."""
+    ints = {"adult_inversions", "best_step"}
+    out = []
+    with path.open("r", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            out.append({k: (v if k in ("country", "sex", "model") else int(v) if k in ints else float(v))
+                        for k, v in r.items()})
+    return out
+
+
+def summarise_validation(rows: list[dict]) -> list[dict]:
+    """Holdout summary of the validation-selected PDE configurations.
+
+    Compares Wave-PDE-Global-Val and Wave-PDE-Const-Val (settings chosen on a
+    1950-1990 -> 1991-2000 split, refitted on 1950-2000) with their default-setting
+    counterparts and with Li-Lee: one Holm family of four paired comparisons.
+    """
+    path = RES_DIR / "validation_per_pop.csv"
+    if not path.exists():
+        return []
+    val_rows = load_metric_rows(path)
+    by = lambda rs, m: {(r["country"], r["sex"]): r for r in rs if r["model"] == m}
+    out, comps = [], []
+    for val_model, default_model in (("Wave-PDE-Global-Val", "Wave-PDE-Global"), ("Wave-PDE-Const-Val", "Wave-PDE-Const")):
+        out.append(agg_rows([r for r in val_rows if r["model"] == val_model], val_model))
+        vmap = by(val_rows, val_model)
+        for base in (default_model, "Li-Lee"):
+            bmap = by(rows, base)
+            keys = sorted(vmap)
+            diffs = np.array([vmap[k]["log_rmse"] - bmap[k]["log_rmse"] for k in keys])
+            wins, losses = int(np.sum(diffs < 0)), int(np.sum(diffs > 0))
+            nz = wins + losses
+            comps.append({
+                "comparison": f"{val_model} vs {base}",
+                "median_diff_rmse": float(np.median(diffs)),
+                "mean_diff_rmse": float(np.mean(diffs)),
+                "wins": wins,
+                "losses": losses,
+                "wilcoxon_p": float(stats.wilcoxon(diffs).pvalue) if nz > 0 else 1.0,
+                "sign_p": float(stats.binomtest(wins, nz, 0.5).pvalue) if nz > 0 else 1.0,
+            })
+    for key in ("wilcoxon_p", "sign_p"):
+        for rec, adj in zip(comps, holm_adjust([c[key] for c in comps])):
+            rec[key + "_holm"] = adj
+    with (RES_DIR / "validation_summary.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(out[0].keys()), lineterminator="\n")
+        w.writeheader()
+        w.writerows(out)
+    with (RES_DIR / "validation_paired_tests.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(comps[0].keys()), lineterminator="\n")
+        w.writeheader()
+        w.writerows(comps)
+    print("\n=== VALIDATION-SELECTED CONFIGURATIONS (holdout 2001-2016) ===")
+    for r in out:
+        print(f"  {r['model']:20s} | logRMSE={r['med_log_rmse']:.4f} [{r['ci_lo']:.4f},{r['ci_hi']:.4f}] "
+              f"(m={r['mean_log_rmse']:.4f}) | e0={r['mean_e0_mae']:.2f}yr | a65={r['mean_a65_mae_pct']:.2f}%")
+    for c in comps:
+        print(f"  {c['comparison']:38s} | med={c['median_diff_rmse']:+.4f} | wins={c['wins']}/42 | "
+              f"p_W(H)={c['wilcoxon_p_holm']:.4g}")
+    return out
+
+
 SMOOTH_METRICS = ["rough_age", "rough_age_2_39", "rough_age_40_99", "rough_age_h1", "rough_age_h16",
                   "rough_time"]
 
@@ -213,6 +276,7 @@ def main() -> None:
             f"wins={r['wins_global']:2d}/42 | p_W(H)={r['wilcoxon_p_holm']:.4g} | p_S(H)={r['sign_p_holm']:.4g}"
         )
     summarise_smoothness()
+    summarise_validation(rows)
 
 
 if __name__ == "__main__":
