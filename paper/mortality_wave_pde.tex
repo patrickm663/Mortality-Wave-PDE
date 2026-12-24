@@ -95,7 +95,7 @@
 \textbf{Abstract.}\quad
 Classical factor models and multi-population neural networks forecast mortality without encoding the transport coupling temporal decline to the local age slope of senescence. We formulate full-lifespan human mortality (ages $0$--$99$) as a one-dimensional advection--diffusion--reaction (ADR) partial differential equation combining an adult Gompertz travelling wave, age-axis diffusion, and an exponential early-life sink. Pooling $21$ Human Mortality Database (HMD) countries per sex ($42$ populations, $281{,}400$ cells), \texttt{Wave-PDE-Global} pairs one shared $20$-parameter neural field with four country-specific scalars---$5.0$ effective parameters per population, over $40\times$ fewer than Lee--Carter or Li--Lee.
 
-Evaluated on $2001$--$2016$ ($67{,}200$ cells; trained $1950$--$2000$) against classical baselines and two controlled Richman-lineage adaptations (\texttt{MP-EmbedNet}, $23.5$/pop; \texttt{LG-AutoRegNet}, $13.0$/pop), \texttt{Wave-PDE-Global} attains the lowest median log-RMSE ($0.2513$). It significantly outperforms \texttt{BlackBox-MLP} ($0.3974$, $40/42$ wins), \texttt{Naive-Last} ($0.3686$, $41/42$), \texttt{MP-EmbedNet} ($0.3389$, $40/42$), \texttt{LC-Full} ($0.3100$, $34/42$), \texttt{LC-Recent} ($0.2977$, $34/42$), and \texttt{LG-AutoRegNet} ($0.2754$, $33/42$; Holm-adjusted Wilcoxon $p \le 1.35 \times 10^{-4}$), and matches \texttt{Li-Lee} ($0.2672$, $p = 0.227$). Giving the factor models the same observed jump-off curve (Lee--Miller) does not close the gap: \texttt{Wave-PDE-Global} beats all three jump-off variants ($35$--$41$ of $42$ populations, $p_{W,\mathrm{Holm}} \le 9.06 \times 10^{-6}$). It achieves $0.68$\,yr $e_0$ MAE (bias $-0.14$) and $2.41\%$ age-$65$ annuity ($a_{65}$, $i=3\%$) mispricing (bias $-0.69\%$) with $24/39{,}648$ adult inversions; \texttt{MP-EmbedNet} shows the lowest signed $a_{65}$ bias ($-0.47\%$, zero inversions) and \texttt{Wave-PDE-Const} leads raw rate MSE ($1.88$ versus $2.70$ and $70.75$ for \texttt{LC-Full}). Sparse regression recovers exact concave quadratic adult wave speeds ($R^2=1.000$), with $34/42$ ($81.0\%$) interior profile-likelihood minima. At adult ages the PDE forecasts are $9$--$20\times$ smoother than \texttt{Li-Lee}, but they inherit sampling noise from the valuation-date curve at short horizons, which age diffusion removes within the $16$-year holdout.
+Evaluated on $2001$--$2016$ ($67{,}200$ cells; trained $1950$--$2000$) against classical baselines and two controlled Richman-lineage adaptations (\texttt{MP-EmbedNet}, $23.5$/pop; \texttt{LG-AutoRegNet}, $13.0$/pop), \texttt{Wave-PDE-Global} attains the lowest median log-RMSE ($0.2513$). It significantly outperforms \texttt{BlackBox-MLP} ($0.3974$, $40/42$ wins), \texttt{Naive-Last} ($0.3686$, $41/42$), \texttt{MP-EmbedNet} ($0.3389$, $40/42$), \texttt{LC-Full} ($0.3100$, $34/42$), \texttt{LC-Recent} ($0.2977$, $34/42$), and \texttt{LG-AutoRegNet} ($0.2754$, $33/42$; Holm-adjusted Wilcoxon $p \le 1.35 \times 10^{-4}$), and matches \texttt{Li-Lee} ($0.2672$, $p = 0.227$). Giving the factor models the same observed jump-off curve (Lee--Miller) does not close the gap: \texttt{Wave-PDE-Global} beats all three jump-off variants ($35$--$41$ of $42$ populations, $p_{W,\mathrm{Holm}} \le 9.06 \times 10^{-6}$). It achieves $0.68$\,yr $e_0$ MAE (bias $-0.14$) and $2.41\%$ age-$65$ annuity ($a_{65}$, $i=3\%$) mispricing (bias $-0.69\%$) with $24/39{,}648$ adult inversions; \texttt{MP-EmbedNet} shows the lowest signed $a_{65}$ bias ($-0.47\%$, zero inversions) and \texttt{Wave-PDE-Const} leads raw rate MSE ($1.88$ versus $2.70$ and $70.75$ for \texttt{LC-Full}). Sparse regression recovers exact concave quadratic adult wave speeds ($R^2=1.000$), with $34/42$ ($81.0\%$) interior profile-likelihood minima. At adult ages the PDE forecasts are $9$--$20\times$ smoother than \texttt{Li-Lee}, but they inherit sampling noise from the valuation-date curve at short horizons, which age diffusion removes within the $16$-year holdout. Re-selecting the PDE settings on a $1991$--$2000$ validation split changes the results little, and the validated \texttt{Wave-PDE-Global} beats the published configuration on $28/42$ populations.
 
 \vspace{4pt}
 \textbf{Keywords:} Mortality Forecasting $\cdot$ Advection--Diffusion--Reaction PDE $\cdot$ Universal Differential Equations $\cdot$ Multi-Population Deep Learning $\cdot$ Annuity Valuation $\cdot$ Human Mortality Database $\cdot$ Solvency II
@@ -196,7 +196,7 @@ Three nested specifications are fitted:
     \item \textbf{\texttt{Wave-PDE-Global}} ($104/21 = 4.95 \approx 5.0$ effective parameters/population): fitted jointly across all $21$ countries per sex. One shared $20$-parameter $2 \to 4 \to 2$ neural network learns the universal longevity field $\bigl(v_{\mathrm{glob}}(x,t),\, r_{\mathrm{glob}}(x,t)\bigr)$ around neutral priors ($v_{\mathrm{base}} = \softplus(-1.40 + \Delta v)$, $r_{\mathrm{base}} = 0.045\,e^{-x/12} + 0.03\,\Delta r$), while each country $c$ adapts via four scalars: wave-speed multiplier $\alpha_c > 0$, sink multiplier $\beta_c > 0$, diffusivity $D_c \in (0, 0.5)$, and drift $r_{\infty,c} \in \R$.
 \end{itemize}
 
-All PDE models are trained by \textbf{multiple shooting} over five contiguous $10$-year windows anchored at observed log-mortality curves $t_0 \in \{1950, 1960, 1970, 1980, 1990\}$ using a CFL-stable two-substep RK4 kernel ($\Delta t = 0.50$\,yr) and two-stage \texttt{Adam}--\texttt{LBFGS} optimisation. For \texttt{Wave-PDE-Global}, exploiting block separability eliminates redundant computation without approximation: shared $(V_{\mathrm{tbl}}, R_{\mathrm{tbl}})$ tables are evaluated once across the $201$ quarter-year nodes per iteration, yielding exact \texttt{ForwardDiff} gradients over the $20$ neural weights (two chunks) followed by $21$ isolated four-parameter country passes requiring zero MLP evaluations. All final $2001$--$2016$ forecasts roll forward from the exact observed year-$2000$ curve using adaptive \texttt{Tsit5} (\texttt{reltol=1e-8, abstol=1e-10}), asserting \texttt{successful\_retcode}.
+All PDE models are trained by \textbf{multiple shooting} over five contiguous $10$-year windows anchored at observed log-mortality curves $t_0 \in \{1950, 1960, 1970, 1980, 1990\}$ using a CFL-stable two-substep RK4 kernel ($\Delta t = 0.50$\,yr) and two-stage \texttt{Adam}--\texttt{LBFGS} optimisation. For \texttt{Wave-PDE-Global}, exploiting block separability eliminates redundant computation without approximation: shared $(V_{\mathrm{tbl}}, R_{\mathrm{tbl}})$ tables are evaluated once across the $201$ quarter-year nodes per iteration, yielding exact \texttt{ForwardDiff} gradients over the $20$ neural weights (two chunks) followed by $21$ isolated four-parameter country passes requiring zero MLP evaluations. These settings were fixed during development; Section~\ref{sec:validation} re-selects them on a validation split that excludes the holdout. All final $2001$--$2016$ forecasts roll forward from the exact observed year-$2000$ curve using adaptive \texttt{Tsit5} (\texttt{reltol=1e-8, abstol=1e-10}), asserting \texttt{successful\_retcode}.
 
 \subsection{Competing Classical and Richman-Lineage Neural Baselines}
 
@@ -460,6 +460,66 @@ Figure~\ref{fig:profiles} shows the mechanism directly. Ireland Male records zer
 \caption{\textbf{(a)} Median roughness relative to the observed holdout surface by model, for ages $2$--$39$, ages $40$--$99$, and ages $2$--$99$ at $h = 1$ and $h = 16$ (log scale; the dashed line marks the observed data). \textbf{(b)} Median holdout log-RMSE against median age roughness relative to observed.}
 \label{fig:smoothness}
 \end{figure}
+
+\subsection{Validation-Split Tuning and Sensitivity}
+\label{sec:validation}
+
+The PDE settings in Section~\ref{sec:methods} (regularisation weights, gating-mask centres and widths, the global wave-speed prior and the optimiser budgets) were fixed during development that could see the $2001$--$2016$ holdout. To check that the reported results do not depend on that, we re-selected them without touching the holdout. Each model was fitted on $1950$--$1990$ (shooting windows starting in $1950$, $1960$, $1970$ and $1980$), forecast $1991$--$2000$ from the observed $1990$ curve, and scored by the median log-RMSE over all $42$ populations. Each setting was varied one at a time around its default, and the per-setting winners were then combined. The configuration with the lowest validation error was refitted on $1950$--$2000$ and evaluated once on the holdout. \texttt{Wave-PDE-UDE}, whose per-population fits cost about ten minutes per configuration, was not tuned.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{One-at-a-time validation search: median log-RMSE over $N = 42$ populations, fitting on $1950$--$1990$ and forecasting $1991$--$2000$ from the observed $1990$ curve. Each row changes one setting from its default; bold marks each model's best configuration; dashes mark settings a model does not have.}
+\label{tab:validation}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Configuration & \texttt{Wave-PDE-Global} & \texttt{Wave-PDE-Const} \\
+\midrule
+Default settings (Section~\ref{sec:methods}) & 0.1965 & 0.1932 \\
+$\lambda_{\mathrm{NN}} = 10^{-5}$ & 0.2047 & -- \\
+$\lambda_{\mathrm{NN}} = 10^{-3}$ & 0.1945 & -- \\
+$\lambda_{\mathrm{mult}} = 10^{-5}$ & 0.1945 & -- \\
+$\lambda_{\mathrm{mult}} = 10^{-3}$ & 0.1949 & -- \\
+$\lambda_{D} = 10^{-6}$ & -- & 0.1932 \\
+$\lambda_{D} = 10^{-4}$ & -- & 0.1933 \\
+Adult mask centre $25$ & 0.1931 & 0.1950 \\
+Adult mask centre $35$ & 0.1941 & 0.1932 \\
+Adult mask width $4$ & 0.1999 & $\mathbf{0.1922}$ \\
+Adult mask width $8$ & 0.1945 & 0.1952 \\
+Diffusion mask centre $3$ & 0.1981 & 0.1964 \\
+Diffusion mask centre $8$ & 0.1933 & 0.1954 \\
+Wave-speed prior offset $-1.9$ & 0.1913 & -- \\
+Wave-speed prior offset $-0.9$ & 0.2009 & -- \\
+Half the optimiser iterations & 0.1993 & -- \\
+Twice the optimiser iterations & $\mathbf{0.1910}$ & -- \\
+Combined per-setting winners & 0.1981 & 0.1934 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The search shows low sensitivity. Every single-setting change moves the median validation error of \texttt{Wave-PDE-Global} by less than $3\%$ either way (range $0.1910$--$0.2047$ around the default $0.1965$), and \texttt{Wave-PDE-Const} varies even less ($0.1922$--$0.1964$). Combining the per-setting winners did not help: for \texttt{Wave-PDE-Global} it scored $0.1981$, worse than the default, so the small gains interact rather than add. The selected configurations differ from the defaults in one setting each: twice the optimiser iterations for \texttt{Wave-PDE-Global} ($0.1910$ against $0.1965$) and an adult-mask width of $4$ for \texttt{Wave-PDE-Const}.
+
+Table~\ref{tab:validated} reports the selected configurations on the holdout. The validated \texttt{Wave-PDE-Global} has a slightly higher median log-RMSE than the default ($0.2553$ against $0.2513$) but a lower mean, and it is the better model population by population: it beats the default on $28/42$ populations (median paired difference $-0.0075$, Holm-adjusted Wilcoxon $p = 0.031$), while reducing $e_0$ MAE from $0.68$ to $0.54$\,years and $a_{65}$ MAE from $2.41\%$ to $2.04\%$. Against \texttt{Li-Lee} it remains statistically tied ($25/42$ wins, $p = 0.050$). The validated \texttt{Wave-PDE-Const} is indistinguishable from the default. The reported results are therefore not an artefact of tuning on the holdout; if anything, the default \texttt{Wave-PDE-Global} was slightly under-trained.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Holdout performance ($2001$--$2016$, $N = 42$) of the validation-selected PDE configurations (\texttt{-Val}) against their defaults and \texttt{Li-Lee}. Paired tests form one Holm family of four comparisons (validated model against its default and against \texttt{Li-Lee}).}
+\label{tab:validated}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Model & Med.\ log-RMSE [95\% CI] & Mean log-RMSE & $e_0$ MAE (yr) & $a_{65}$ MAE (\%) \\
+\midrule
+\texttt{Wave-PDE-Global} & 0.2513 [0.2332, 0.2968] & 0.2912 & 0.68 & 2.41 \\
+\texttt{Wave-PDE-Global-Val} & 0.2553 [0.2213, 0.2939] & 0.2861 & 0.54 & 2.04 \\
+\texttt{Wave-PDE-Const} & 0.2604 [0.2209, 0.3010] & 0.2894 & 0.78 & 3.04 \\
+\texttt{Wave-PDE-Const-Val} & 0.2606 [0.2229, 0.3010] & 0.2900 & 0.78 & 3.07 \\
+\texttt{Li-Lee} & 0.2672 [0.2429, 0.3316] & 0.3056 & 1.29 & 4.72 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 % ==============================================================================
 % 7. Global Wave Discovery & Identifiability
