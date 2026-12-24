@@ -143,6 +143,10 @@ def summarise_validation(rows: list[dict]) -> list[dict]:
     return out
 
 
+# Anchors without a temporal lag: the raw jump-off curve and its age-only smoothings. Three-year
+# averages trail the jump-off year, which biases forecasts whenever mortality is trending.
+LAG_FREE_ANCHORS = ["raw", "wh1", "wh10", "wh100", "wh1000"]
+
 ANCHORED_MODELS = ["Wave-PDE-Global", "Wave-PDE-UDE", "Wave-PDE-Const", "Li-Lee-JO", "LC-Full-JO",
                    "LC-Recent-JO", "Naive-Last"]
 
@@ -150,10 +154,12 @@ ANCHORED_MODELS = ["Wave-PDE-Global", "Wave-PDE-UDE", "Wave-PDE-Const", "Li-Lee-
 def summarise_anchors(rows: list[dict]) -> list[dict]:
     """Smoothed-anchor experiment: pick each model's anchor on validation, report it on test.
 
-    Reads results/anchor_per_pop.csv (scripts/run_anchor_smoothing.jl). For every
-    anchored model the starting curve with the lowest median validation log-RMSE
-    is selected (ties keep the raw curve) and compared with the raw curve on the
-    2001-2016 holdout. Roughness is reported relative to the observed holdout
+    Reads results/anchor_per_pop.csv (scripts/run_anchor_smoothing.jl). Two selection
+    rules are applied on the validation split, with ties keeping the raw curve:
+    "selected" takes the lowest median log-RMSE over all anchors; "selected_lagfree"
+    takes the lowest composite score (mean of the median log-RMSE, mean e0 MAE and
+    mean a65 MAE, each as a ratio to the raw anchor's) over the lag-free anchors only.
+    Each is compared with the raw curve on the 2001-2016 holdout. Roughness is reported relative to the observed holdout
     surface. Paired tests (selected vs raw per model, Wave-PDE-Global with its
     selected anchor vs Li-Lee, and the raw-anchor Wave-PDE-Global vs the best
     smoothed-anchor factor model) form one Holm family.
@@ -175,13 +181,19 @@ def summarise_anchors(rows: list[dict]) -> list[dict]:
     anchors = list(dict.fromkeys(r["anchor"] for r in ar))
     pick = lambda split, model, anchor: {(r["country"], r["sex"]): r for r in ar
                                          if r["split"] == split and r["model"] == model and r["anchor"] == anchor}
-    val_rows, summary, comps = [], [], []
+    val_rows, summary, comps, comps_lf = [], [], [], []
     for m in ANCHORED_MODELS:
-        meds = {a: float(np.median([r["log_rmse"] for r in pick("validation", m, a).values()])) for a in anchors}
+        vals = {a: pick("validation", m, a).values() for a in anchors}
+        meds = {a: float(np.median([r["log_rmse"] for r in vals[a]])) for a in anchors}
+        e0s = {a: float(np.mean([r["e0_mae"] for r in vals[a]])) for a in anchors}
+        a65s = {a: float(np.mean([r["a65_mae_pct"] for r in vals[a]])) for a in anchors}
+        comp = {a: (meds[a] / meds["raw"] + e0s[a] / e0s["raw"] + a65s[a] / a65s["raw"]) / 3 for a in anchors}
         for a in anchors:
-            val_rows.append({"model": m, "anchor": a, "median_val_log_rmse": meds[a]})
+            val_rows.append({"model": m, "anchor": a, "median_val_log_rmse": meds[a], "mean_val_e0_mae": e0s[a],
+                             "mean_val_a65_mae_pct": a65s[a], "composite_score": comp[a]})
         best = min(anchors, key=lambda a: (meds[a], a != "raw"))
-        for label, a in (("raw", "raw"), ("selected", best)):
+        best_lf = min(LAG_FREE_ANCHORS, key=lambda a: (round(comp[a], 12), a != "raw"))
+        for label, a in (("raw", "raw"), ("selected", best), ("selected_lagfree", best_lf)):
             t = pick("test", m, a)
             ks = sorted(t)
             ratio = lambda col: float(np.median([t[k][col] / float(obs[k][col]) for k in ks]))
@@ -200,6 +212,8 @@ def summarise_anchors(rows: list[dict]) -> list[dict]:
         if best != "raw":
             sel, raw = pick("test", m, best), pick("test", m, "raw")
             comps.append((f"{m} [{best}] vs {m} [raw]", sel, raw))
+        if best_lf != "raw":
+            comps_lf.append((f"{m} [{best_lf}] vs {m} [raw]", pick("test", m, best_lf), pick("test", m, "raw")))
     gl_best = next(r["anchor"] for r in summary if r["model"] == "Wave-PDE-Global" and r["anchor_role"] == "selected")
     li = {(r["country"], r["sex"]): {"log_rmse": r["log_rmse"]} for r in rows if r["model"] == "Li-Lee"}
     comps.append((f"Wave-PDE-Global [{gl_best}] vs Li-Lee", pick("test", "Wave-PDE-Global", gl_best), li))
@@ -208,17 +222,24 @@ def summarise_anchors(rows: list[dict]) -> list[dict]:
                   key=lambda r: r["median_test_log_rmse"])
     comps.append((f"Wave-PDE-Global [raw] vs {jo_best['model']} [{jo_best['anchor']}]",
                   pick("test", "Wave-PDE-Global", "raw"), pick("test", jo_best["model"], jo_best["anchor"])))
+    lf = {r["model"]: r["anchor"] for r in summary if r["anchor_role"] == "selected_lagfree"}
+    comps_lf.append((f"Wave-PDE-Global [{lf['Wave-PDE-Global']}] vs Li-Lee-JO [{lf['Li-Lee-JO']}]",
+                     pick("test", "Wave-PDE-Global", lf["Wave-PDE-Global"]), pick("test", "Li-Lee-JO", lf["Li-Lee-JO"])))
+    comps_lf.append((f"Wave-PDE-Global [{lf['Wave-PDE-Global']}] vs Li-Lee", pick("test", "Wave-PDE-Global", lf["Wave-PDE-Global"]), li))
     tests = []
-    for name, a_map, b_map in comps:
-        ks = sorted(a_map)
-        d = np.array([a_map[k]["log_rmse"] - b_map[k]["log_rmse"] for k in ks])
-        wins, losses = int(np.sum(d < 0)), int(np.sum(d > 0))
-        nz = wins + losses
-        tests.append({"comparison": name, "median_diff_rmse": float(np.median(d)), "mean_diff_rmse": float(np.mean(d)),
-                      "wins": wins, "losses": losses,
-                      "wilcoxon_p": float(stats.wilcoxon(d).pvalue) if nz > 0 else 1.0})
-    for rec, adj in zip(tests, holm_adjust([t["wilcoxon_p"] for t in tests])):
-        rec["wilcoxon_p_holm"] = adj
+    for family, fam_comps in (("logrmse_selection", comps), ("lagfree_composite_selection", comps_lf)):
+        fam = []
+        for name, a_map, b_map in fam_comps:
+            ks = sorted(a_map)
+            d = np.array([a_map[k]["log_rmse"] - b_map[k]["log_rmse"] for k in ks])
+            wins, losses = int(np.sum(d < 0)), int(np.sum(d > 0))
+            nz = wins + losses
+            fam.append({"family": family, "comparison": name, "median_diff_rmse": float(np.median(d)),
+                        "mean_diff_rmse": float(np.mean(d)), "wins": wins, "losses": losses,
+                        "wilcoxon_p": float(stats.wilcoxon(d).pvalue) if nz > 0 else 1.0})
+        for rec, adj in zip(fam, holm_adjust([t["wilcoxon_p"] for t in fam])):
+            rec["wilcoxon_p_holm"] = adj
+        tests.extend(fam)
     for name, recs in (("anchor_validation.csv", val_rows), ("anchor_summary.csv", summary), ("anchor_paired_tests.csv", tests)):
         with (RES_DIR / name).open("w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=list(recs[0].keys()), lineterminator="\n")
