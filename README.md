@@ -1,5 +1,7 @@
 # Full-Lifespan Human Mortality as a Travelling-Wave Advection–Diffusion–Reaction PDE
 
+[![CI](https://github.com/patrickm663/Mortality-Wave-PDE/actions/workflows/ci.yml/badge.svg)](https://github.com/patrickm663/Mortality-Wave-PDE/actions/workflows/ci.yml)
+
 > **AI-Assisted Research Note (v1 Working Paper):** This repository and its accompanying preprint—including the Julia and Python codebase, numerical verification routines, empirical benchmark runs, figures, and manuscript text—were generated with **Antigravity (AGY)** under Patrick Moehrke's steering, problem formulation, experimental design choices, and review. All reported numbers are produced directly from the committed verification and benchmark scripts. This is shared transparently as an exploratory v1 working paper alongside its known limitations and v2 roadmap.
 
 ## Overview
@@ -96,4 +98,4 @@ The v1 working paper is explicitly exploratory. Key gaps identified during inter
 
 ## Licence & Attribution
 
-The raw mortality data originate from the [Human Mortality Database](https://www.mortality.org) (University of California, Berkeley, and Max Planck Institute for Demographic Research) and are retrieved on demand by `scripts/fetch_hmd_multi.py`.
+The source code, scripts, and documentation in this repository are released under the [MIT License](LICENSE). Raw mortality data originate from the [Human Mortality Database](https://www.mortality.org) (University of California, Berkeley, and Max Planck Institute for Demographic Research), are retrieved on demand by `scripts/fetch_hmd_multi.py`, and remain subject to the Human Mortality Database User Agreement.
