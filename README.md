@@ -128,7 +128,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 ├── Manifest.toml                        # Exact package versions used for the results (Julia 1.13.5)
 ├── paper/
 │   ├── mortality_wave_pde.tex           # Self-contained arXiv preprint source
-│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (23 pages)
+│   └── mortality_wave_pde.pdf           # Compiled v1 working paper (24 pages)
 ├── src/
 │   └── MortalityWavePDE.jl              # ADR PDE solver, block-separable grad_g!, SVD & STLSQ
 ├── scripts/
