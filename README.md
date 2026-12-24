@@ -79,6 +79,10 @@ Does diffusion erode genuine age structure? For every population, model and hori
 - **Adult slope:** `Wave-PDE-Global` flattens it by 4–5% by 2016 (from its age-increasing wave speed, not from diffusion); the other PDEs stay within 1–2%.
 - **No worse in absolute terms:** the PDEs' hump errors are a bias rather than noise, and at $h=16$ `Wave-PDE-Global`'s absolute hump error is smaller than `Naive-Last`'s in 22/42 populations and than `Li-Lee`'s in 27/42 (not significant).
 
+### Hump-Preserving Masks
+
+Five alternative gating masks (adult advection mask moved above the hump, a dip in the diffusion mask across ages 15–35, or both) were compared with the default on the validation split and evaluated once on the holdout ([`results/hump_masks_summary.csv`](results/hump_masks_summary.csv)). The selected variant removes `Wave-PDE-Global`'s drift of the hump peak and trims the male hump bias (−0.169 → −0.136), but does not improve the absolute hump error significantly and costs `Wave-PDE-Const` a little accuracy; moving the adult mask alone makes the hump error worse. The default masks are kept: most of the remaining bias presumably comes from the reaction terms rather than from transport or diffusion.
+
 ### Learnt Year-2000 Global Adult Wave-Speed Formulae (STLSQ, ages 40–99)
 
 Over the basis $\Phi(x) = [1,\; \tilde{x}_a,\; \tilde{x}_a^2,\; \exp(-((x-65)/12)^2)]$ with $\tilde{x}_a = (x-65)/25$, sparse regression ([`results/sindy_wave_laws.csv`](results/sindy_wave_laws.csv)) zeroes out the mid-life Gaussian peak at age 65 ($R^2 \le 0.014$) and retains a three-term concave quadratic in both sexes:
@@ -138,6 +142,7 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 │   ├── run_anchor_smoothing.jl          # Raw vs smoothed forecast anchors for all anchored models
 │   ├── run_multistart_global.jl         # Wave-PDE-Global refitted from 20 seeds per sex
 │   ├── run_shape_check.jl               # Accident-hump and adult-slope preservation by horizon
+│   ├── run_hump_masks.jl                # Alternative gating masks for the accident hump
 │   ├── check_reproducibility.jl         # CI check: re-fits 9 quick models and compares with committed results
 │   ├── summarise_results.py             # Builds summary, sex, paired-test & smoothness CSVs
 │   └── make_figures.py                  # Generates the six 300-DPI manuscript figures
@@ -166,6 +171,7 @@ julia --project=. scripts/run_validated_refit.jl
 julia --project=. scripts/run_anchor_smoothing.jl  # ~65 min on a phone
 julia --project=. scripts/run_multistart_global.jl  # ~25 min on a phone
 julia --project=. scripts/run_shape_check.jl        # ~13 min on a phone
+julia --project=. scripts/run_hump_masks.jl         # ~23 min on a phone
 
 # 3. Summarise metrics, build figures, and compile the preprint
 python3 scripts/summarise_results.py
