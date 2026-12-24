@@ -154,6 +154,8 @@ python3 scripts/make_figures.py
 
 All Julia benchmarks run on CPU with `OrdinaryDiffEqTsit5` and `ForwardDiff` (no GPU required).
 
+CI re-fits the nine quick models on every push (`scripts/check_reproducibility.jl`) against the committed results, using the committed `Manifest.toml` and Julia 1.13.5. The classical models reproduce exactly and `Wave-PDE-Const` to within 10⁻⁵. The pooled male `Wave-PDE-Global` fit is sensitive to floating-point differences between machines: on GitHub's x86 runners 7 of 21 male populations move by more than 1% in log-RMSE (at most 8.7%), the female fit is unchanged, and the median log-RMSE stays put (0.2506 against 0.2513), so CI checks that model in aggregate.
+
 ## Known Limitations & v2 Roadmap
 
 The v1 working paper is explicitly exploratory. Key gaps identified during internal review form the roadmap below. Further improvements from the December 2026 review, including the forecast-smoothness follow-ups, are tracked in [TODO.md](TODO.md). Together they form the roadmap for a stronger v2 revision:
