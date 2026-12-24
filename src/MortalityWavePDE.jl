@@ -23,6 +23,7 @@ export fit_wave_const, fit_wave_age_ude, fit_wave_ude, fit_wave_global
 export global_wave_field, compute_life_metrics_0_99, count_adult_inversions
 export sindy_wave_basis, fit_stlsq_wave, compare_wave_candidates
 export merge_csv, roughness, smoothness_line, age_curve_lines
+export jump_off, evaluate_forecast, metrics_line
 export SMOOTHNESS_HEADER, AGE_CURVE_HEADER
 
 const COUNTRIES = [
@@ -501,7 +502,8 @@ function fit_lee_carter(U_sub::Matrix{Float64}, h_fcst::Int)
     for h in 1:h_fcst
         pred[:, h] .= ax .+ bx .* (kt[end] + h * drift)
     end
-    return (ax=ax, bx=bx, kt=kt, drift=drift, pred=pred)
+    fitted_last = ax .+ bx .* kt[end]  # fitted curve in the jump-off (last training) year
+    return (ax=ax, bx=bx, kt=kt, drift=drift, pred=pred, fitted_last=fitted_last)
 end
 
 # 2. Li-Lee (2005) coherent multi-population Lee-Carter per sex
@@ -511,6 +513,7 @@ function fit_li_lee(U_all_tr::Array{Float64, 3}, h_fcst::Int)
     U_bar = dropdims(mean(U_all_tr; dims=3); dims=3)
     lc_glob = fit_lee_carter(U_bar, h_fcst)
     preds = Array{Float64, 3}(undef, N_X, h_fcst, n_c)
+    fitted_last = Matrix{Float64}(undef, N_X, n_c)
     for c in 1:n_c
         ax_c = vec(mean(U_all_tr[:, :, c]; dims=2))
         resid = (U_all_tr[:, :, c] .- ax_c) .- (lc_glob.bx * lc_glob.kt')
@@ -525,13 +528,25 @@ function fit_li_lee(U_all_tr::Array{Float64, 3}, h_fcst::Int)
         c0 = coef[1]
         phi = clamp(coef[2], -0.95, 0.95)
         k_cur = kt_c[end]
+        fitted_last[:, c] .= ax_c .+ lc_glob.bx .* lc_glob.kt[end] .+ bx_c .* kt_c[end]
         for h in 1:h_fcst
             k_cur = c0 + phi * k_cur
             preds[:, h, c] .= ax_c .+ lc_glob.bx .* (lc_glob.kt[end] + h * lc_glob.drift) .+ bx_c .* k_cur
         end
     end
-    return (glob=lc_glob, preds=preds)
+    return (glob=lc_glob, preds=preds, fitted_last=fitted_last)
 end
+
+"""
+    jump_off(pred, fitted_last, u_anchor)
+
+Lee-Miller (2001) jump-off adjustment: shift a factor-model forecast `pred`
+(ages x horizons) so that it starts from the observed jump-off curve `u_anchor`
+instead of the model's own fitted curve `fitted_last` in that year. Only the
+model's projected change since the jump-off year is kept.
+"""
+jump_off(pred::AbstractMatrix, fitted_last::AbstractVector, u_anchor::AbstractVector) =
+    pred .+ (u_anchor .- fitted_last)
 
 # 3. BlackBox-MLP (2 -> 8 -> 1, 33 params/pop)
 function fit_blackbox_mlp(U_train::Matrix{Float64}; rng=MersenneTwister(42), reg_nn=1e-4)
@@ -827,6 +842,52 @@ function compare_wave_candidates(ages::AbstractVector{<:Real}, y::Vector{Float64
     return rows
 end
 
+
+
+"""
+    evaluate_forecast(Up, U_te, M_te_raw)
+
+Holdout metrics for one population's forecast log-rate surface `Up` against the
+floored observed log rates `U_te` and raw rates `M_te_raw` (ages x horizons),
+computed exactly as in `scripts/run_hmd_benchmark.jl`. Also returns the
+per-horizon predicted and observed e0/a65 and the log errors for age-band sums.
+"""
+function evaluate_forecast(Up::AbstractMatrix, U_te::AbstractMatrix, M_te_raw::AbstractMatrix)
+    h_fcst = size(Up, 2)
+    Mp = exp.(Up)
+    log_err = Up .- U_te
+    log_rmse = sqrt(mean(abs2, log_err))
+    rw_mse_1e4 = 1e4 * mean(abs2, Mp .- M_te_raw)
+    nz_mask = M_te_raw .> 0.0
+    rate_mape = 100.0 * mean(abs.(Mp[nz_mask] .- M_te_raw[nz_mask]) ./ M_te_raw[nz_mask])
+    mean_log_bias = mean(log_err)
+    agg_rate_bias = 100.0 * (sum(Mp) - sum(M_te_raw)) / sum(M_te_raw)
+    invs = count_adult_inversions(Mp)
+    M_te_fl = exp.(U_te)
+    obs_e0 = zeros(h_fcst); obs_a65 = zeros(h_fcst)
+    e0_pred = zeros(h_fcst); a65_pred = zeros(h_fcst)
+    e0_errs = zeros(h_fcst); a65_errs = zeros(h_fcst)
+    for h in 1:h_fcst
+        lo = compute_life_metrics_0_99(M_te_fl[:, h])
+        lp = compute_life_metrics_0_99(Mp[:, h])
+        obs_e0[h], obs_a65[h] = lo.e0, lo.a65
+        e0_pred[h], a65_pred[h] = lp.e0, lp.a65
+        e0_errs[h] = lp.e0 - lo.e0
+        a65_errs[h] = 100.0 * (lp.a65 - lo.a65) / lo.a65
+    end
+    return (; Mp, log_err, log_rmse, rw_mse_1e4, rate_mape, mean_log_bias, agg_rate_bias,
+            e0_mae=mean(abs.(e0_errs)), e0_bias=mean(e0_errs),
+            a65_mae=mean(abs.(a65_errs)), a65_bias=mean(a65_errs), invs,
+            obs_e0, obs_a65, e0_pred, a65_pred)
+end
+
+"""CSV row for `results/per_pop_metrics.csv`, formatted exactly as the benchmark writes it."""
+function metrics_line(code, sex, model, npe, ev, runtime_ms, best_step)
+    return @sprintf("%s,%s,%s,%.1f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%d,%.2f,%d",
+                    code, sex, model, npe, ev.log_rmse, ev.rw_mse_1e4, ev.rate_mape,
+                    ev.mean_log_bias, ev.agg_rate_bias, ev.e0_mae, ev.e0_bias,
+                    ev.a65_mae, ev.a65_bias, ev.invs, runtime_ms, best_step)
+end
 
 """
     roughness(U; dims=1)
