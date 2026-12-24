@@ -75,6 +75,14 @@ println("Worst deviation per model (absolute for classical models, relative for 
 for m in sort(collect(keys(worst)))
     @printf("  %-16s %.2e\n", m, worst[m])
 end
+# On GitHub Actions, also emit the report as annotations, which are readable without logging in
+if get(ENV, "GITHUB_ACTIONS", "") == "true"
+    println("::notice title=Reproducibility deviations::",
+            join([@sprintf("%s %.2e", m, worst[m]) for m in sort(collect(keys(worst)))], "; "))
+    for f in first(failures, 10)
+        println("::error title=Not reproduced::", f)
+    end
+end
 if isempty(failures)
     @printf("REPRODUCIBILITY_OK: 9 models x 42 populations within tolerance (classical atol %.0e, PDE rtol %.0e)\n",
             CLASSICAL_ATOL, PDE_RTOL)
