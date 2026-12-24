@@ -3,9 +3,12 @@ Tsit5_vs_Gompertz_analytic,max_abs_diff,2.456417e-10,1e-9,PASS
 Tsit5_1e6_vs_1e10,max_abs_diff,6.963319e-13,1e-5,PASS
 Tsit5_1e8_vs_1e10,max_abs_diff,2.411404e-12,1e-5,PASS
 RK4_dt025_vs_Tsit5_ADR_UDE,max_abs_diff,9.934098e-11,1e-4,PASS
+RK4_dt050_vs_Tsit5_ADR_UDE,max_abs_diff,4.849889e-10,1e-4,PASS
 AD_Wave_PDE_UDE,max_abs_err,4.063233e-16,1e-5,PASS
 AD_Wave_PDE_UDE,max_rel_err,4.063233e-10,1e-5,PASS
 AD_Wave_PDE_Global,max_abs_err,1.942186e-15,1e-5,PASS
 AD_Wave_PDE_Global,max_rel_err,1.190211e-10,1e-5,PASS
+BlockSeparable_grad_g,max_abs_err,1.942186e-15,1e-6,PASS
+BlockSeparable_grad_g,max_rel_err,1.190211e-10,1e-6,PASS
 AD_MP_EmbedNet_analytical,max_rel_err,4.488797e-07,1e-6,PASS
 AD_LG_AutoRegNet_analytical,max_rel_err,9.132425e-10,1e-6,PASS

@@ -56,6 +56,11 @@ rk4_u = rk4_wave_rollout(u0_life, 0.0, 16, 0.08, MortalityWavePDE.vr_ude, theta_
 err_rk4 = maximum(abs.(rk4_u .- tsit_u))
 @assert err_rk4 < 1e-4 "RK4 vs Tsit5 failed: $err_rk4"
 @printf("RK4 (dt=0.25) vs Tsit5 (1e-10) on 0-99 ADR UDE: max_abs=%.2e  PASS\n", err_rk4)
+# dt = 0.50 (n_sub = 2) is the step the multiple-shooting training losses use
+rk4_u_050 = rk4_wave_rollout(u0_life, 0.0, 16, 0.08, MortalityWavePDE.vr_ude, theta_ude_chk; n_sub=2)
+err_rk4_050 = maximum(abs.(rk4_u_050 .- tsit_u))
+@assert err_rk4_050 < 1e-4 "RK4 (dt=0.50) vs Tsit5 failed: $err_rk4_050"
+@printf("RK4 (dt=0.50) vs Tsit5 (1e-10) on 0-99 ADR UDE: max_abs=%.2e  PASS\n", err_rk4_050)
 
 println("\n=== 3. AD Gradient Verification (ForwardDiff vs Central FiniteDifferences) ===")
 U_mini = zeros(N_X, 12)
@@ -83,16 +88,30 @@ rel_g = maximum(abs.(Vector(g_ad_g) .- Vector(g_fd_g)) ./ max.(abs.(Vector(g_fd_
 @assert all(isfinite, g_ad_g) && rel_g < 1e-5 "Global AD failed: $rel_g"
 @printf("AD Wave-PDE-Global (3-country, 32 params): max_abs=%.2e  max_rel=%.2e  PASS\n", abs_g, rel_g)
 
+# The block-separable gradient grad_g! that training actually uses, against central finite differences
+loss_gl_bs, grad_gl_bs! = MortalityWavePDE.make_global_loss_and_grad(U_mini3; reg_nn=1e-4, reg_mult=1e-4, reg_D=1e-5,
+                                                                    t0_list=[1, 6], H=5)
+g_bs = similar(Vector(theta_gl_chk))
+grad_gl_bs!(g_bs, theta_gl_chk)
+g_fd_bs = FiniteDifferences.grad(central_fdm(5, 1), loss_gl_bs, theta_gl_chk)[1]
+abs_bs = maximum(abs.(g_bs .- Vector(g_fd_bs)))
+rel_bs = maximum(abs.(g_bs .- Vector(g_fd_bs)) ./ max.(abs.(Vector(g_fd_bs)), 1e-6))
+@assert all(isfinite, g_bs) && rel_bs < 1e-6 "Block-separable grad_g! failed: $rel_bs"
+@printf("Block-separable grad_g! (3-country, 32 params): max_abs=%.2e  max_rel=%.2e  PASS\n", abs_bs, rel_bs)
+
 # Merge (not overwrite): run_richman_baselines.jl owns the Richman AD rows in this file.
 ver_rows = [
     @sprintf("Tsit5_vs_Gompertz_analytic,max_abs_diff,%.6e,1e-9,PASS", err_g),
     @sprintf("Tsit5_1e6_vs_1e10,max_abs_diff,%.6e,1e-5,PASS", err_6_10),
     @sprintf("Tsit5_1e8_vs_1e10,max_abs_diff,%.6e,1e-5,PASS", err_8_10),
     @sprintf("RK4_dt025_vs_Tsit5_ADR_UDE,max_abs_diff,%.6e,1e-4,PASS", err_rk4),
+    @sprintf("RK4_dt050_vs_Tsit5_ADR_UDE,max_abs_diff,%.6e,1e-4,PASS", err_rk4_050),
     @sprintf("AD_Wave_PDE_UDE,max_abs_err,%.6e,1e-5,PASS", abs_u),
     @sprintf("AD_Wave_PDE_UDE,max_rel_err,%.6e,1e-5,PASS", rel_u),
     @sprintf("AD_Wave_PDE_Global,max_abs_err,%.6e,1e-5,PASS", abs_g),
     @sprintf("AD_Wave_PDE_Global,max_rel_err,%.6e,1e-5,PASS", rel_g),
+    @sprintf("BlockSeparable_grad_g,max_abs_err,%.6e,1e-6,PASS", abs_bs),
+    @sprintf("BlockSeparable_grad_g,max_rel_err,%.6e,1e-6,PASS", rel_bs),
 ]
 ver_owned = Set(String(split(l, ",")[1]) for l in ver_rows)
 merge_csv(joinpath(RES_DIR, "verification_summary.csv"), 1, ver_owned, ver_rows;
