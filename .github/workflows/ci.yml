@@ -36,7 +36,7 @@ jobs:
       - name: Verify summary CSV reproducibility
         run: |
           python3 scripts/summarise_results.py
-          git diff --exit-code results/summary_overall.csv results/summary_by_sex.csv results/paired_tests.csv
+          git diff --exit-code results/summary_overall.csv results/summary_by_sex.csv results/paired_tests.csv results/smoothness_summary.csv
       - name: Assert all verification rows passed
         run: |
           python3 - <<'EOF'

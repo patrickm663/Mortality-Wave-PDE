@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate 4 publication-grade 300 DPI figures from canonical HMD multi-country CSVs."""
+"""Generate 6 publication-grade 300 DPI figures from canonical HMD multi-country CSVs."""
 
 import csv
 from pathlib import Path
@@ -324,11 +324,114 @@ def make_fig4() -> None:
     plt.close(fig)
 
 
+PURPLE = "#7B2CBF"
+# Models drawn in the age-profile figure: (name, colour, linestyle, linewidth)
+PROFILE_MODELS = [
+    ("LC-Full", AMBER, "-", 1.1),
+    ("Li-Lee", SLATE, "-", 1.1),
+    ("BlackBox-MLP", GREY, "--", 1.1),
+    ("MP-EmbedNet", CRIMSON, "--", 1.1),
+    ("LG-AutoRegNet", PURPLE, "-.", 1.1),
+    ("Wave-PDE-Global", TEAL, "-", 1.7),
+]
+PROFILE_POPS = [("JPN", "Female"), ("USA", "Male"), ("IRL", "Male"), ("BGR", "Male")]
+PROFILE_YEARS = [2001, 2008, 2016]
+
+
+def make_fig5() -> None:
+    """Fig 5: forecast age profiles ln m_x by model, case-study populations x forecast years."""
+    curves: dict = {}
+    for r in load_csv(RES_DIR / "forecast_age_curves.csv"):
+        yr = int(r["year"])
+        if yr in PROFILE_YEARS:
+            curves.setdefault((r["country"], r["sex"], yr, r["model"]), np.full(100, np.nan))[
+                int(r["age"])] = float(r["u_log"])
+    fig, axes = plt.subplots(len(PROFILE_POPS), len(PROFILE_YEARS), figsize=(10.5, 11.2),
+                             dpi=300, sharex=True)
+    ages = np.arange(100)
+    for i, (code, sex) in enumerate(PROFILE_POPS):
+        for j, yr in enumerate(PROFILE_YEARS):
+            ax = axes[i, j]
+            obs = curves[(code, sex, yr, "Observed")]
+            ax.scatter(ages, obs, s=4.0, color="#222222", alpha=0.55, lw=0, zorder=1, label="Observed")
+            for mname, col, ls, lw in PROFILE_MODELS:
+                ax.plot(ages, curves[(code, sex, yr, mname)], color=col, ls=ls, lw=lw, zorder=2,
+                        label=mname)
+            h = yr - 2000
+            ax.set_title(f"{code} {sex}, {yr} ($h={h}$)", fontsize=9.0)
+            ax.grid(True)
+            ax.set_xlim(0, 99)
+            if j == 0:
+                ax.set_ylabel(r"$\ln m_{x,t}$")
+            if i == len(PROFILE_POPS) - 1:
+                ax.set_xlabel("Age $x$ (years)")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=7, fontsize=7.6,
+               bbox_to_anchor=(0.5, -0.005), markerscale=2.5)
+    fig.tight_layout(rect=(0, 0.025, 1, 1))
+    fig.savefig(PLOT_DIR / "fig5_forecast_age_profiles.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+# Label nudges for points that sit close together in Fig 6(b)
+LABEL_OFFSETS = {
+    "Wave-PDE-Const": ((-5, 4), "right"),
+    "Wave-PDE-UDE": ((5, -9), "left"),
+    "Wave-PDE-Global": ((5, -3), "left"),
+}
+
+
+def make_fig6() -> None:
+    """Fig 6: forecast roughness relative to observed, and the accuracy-smoothness trade-off."""
+    sm = {r["model"]: r for r in load_csv(RES_DIR / "smoothness_summary.csv")}
+    ov = {r["model"]: r for r in load_csv(RES_DIR / "summary_overall.csv")}
+    models = [m for m in ov if m in sm]
+    models.sort(key=lambda m: float(sm[m]["med_ratio_rough_age"]))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 4.4), dpi=300,
+                                   gridspec_kw={"width_ratios": [1.15, 1.0]})
+    # (a) dot plot: median per-population roughness ratio vs observed (log scale)
+    y = np.arange(len(models))
+    for key, col, mk, lab in [("med_ratio_rough_age_2_39", AMBER, "o", "Age, 2–39"),
+                              ("med_ratio_rough_age_40_99", NAVY, "s", "Age, 40–99"),
+                              ("med_ratio_rough_age_h1", SLATE, "D", "Age 2–99, $h=1$"),
+                              ("med_ratio_rough_age_h16", CRIMSON, "v", "Age 2–99, $h=16$")]:
+        vals = np.array([float(sm[m][key]) for m in models])
+        vals = np.where(vals > 0, vals, np.nan)
+        ax1.scatter(vals, y, color=col, marker=mk, s=26, zorder=3, label=lab)
+    ax1.axvline(1.0, color=GREY, lw=1.0, ls="--", zorder=1)
+    ax1.set_xscale("log")
+    ax1.set_yticks(y)
+    ax1.set_yticklabels(models, fontsize=8.0)
+    ax1.set_xlabel("Roughness relative to observed data (median over 42 populations; dashed line = 1)")
+    ax1.set_title("(a) Forecast Roughness by Model")
+    ax1.grid(True, axis="x")
+    ax1.legend(loc="lower right", fontsize=7.2)
+    # (b) accuracy vs age roughness
+    for m in models:
+        xv = float(sm[m]["med_ratio_rough_age"])
+        yv = float(ov[m]["med_log_rmse"])
+        col = TEAL if m.startswith("Wave-PDE") else (CRIMSON if m in ("MP-EmbedNet", "LG-AutoRegNet", "BlackBox-MLP") else SLATE)
+        ax2.scatter(xv, yv, color=col, s=30, zorder=3)
+        offset, ha = LABEL_OFFSETS.get(m, ((4, 3), "left"))
+        ax2.annotate(m, (xv, yv), xytext=offset, textcoords="offset points", fontsize=6.8,
+                     color="#333333", ha=ha)
+    ax2.set_xscale("log")
+    ax2.set_xlabel("Age roughness relative to observed (median)")
+    ax2.set_ylabel("Median holdout log-RMSE")
+    ax2.set_title("(b) Accuracy versus Age-Profile Smoothness")
+    ax2.grid(True)
+    fig.tight_layout()
+    fig.savefig(PLOT_DIR / "fig6_forecast_smoothness.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
 def main() -> None:
     make_fig1()
     make_fig2()
     make_fig3()
     make_fig4()
+    make_fig5()
+    make_fig6()
     print("FIGURES_OK")
     for p in sorted(PLOT_DIR.glob("*.png")):
         print(f"  {p.name}: {p.stat().st_size:,} bytes")

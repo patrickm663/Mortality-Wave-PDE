@@ -77,6 +77,49 @@ def agg_rows(sub: list[dict], model: str) -> dict:
         "med_runtime_ms": float(np.median([r["runtime_ms"] for r in sub])),
     }
 
+SMOOTH_METRICS = ["rough_age", "rough_age_2_39", "rough_age_40_99", "rough_age_h1", "rough_age_h16",
+                  "rough_time"]
+
+
+def summarise_smoothness() -> list[dict]:
+    """Median roughness per model across populations, absolute and relative to Observed.
+
+    Roughness is the mean squared second difference of the forecast log-rate surface
+    along age (rough_age*, ages 2-99 so the infant cliff is excluded) or forecast
+    year (rough_time); rough_age_h1 / rough_age_h16 isolate the first / last horizon. The Observed rows are the
+    raw 2001-2016 holdout surfaces, so they include sampling noise: a ratio below 1
+    means a model's forecasts are smoother than the noisy data, not "better".
+    """
+    path = RES_DIR / "smoothness_metrics.csv"
+    if not path.exists():
+        return []
+    with path.open("r", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    obs = {(r["country"], r["sex"]): r for r in rows if r["model"] == "Observed"}
+    out = []
+    for model in ["Observed"] + MODELS:
+        sub = [r for r in rows if r["model"] == model]
+        if not sub:
+            continue
+        rec = {"model": model, "n_pops": len(sub)}
+        for m in SMOOTH_METRICS:
+            rec[f"med_{m}"] = float(np.median([float(r[m]) for r in sub]))
+        for m in SMOOTH_METRICS:
+            ratios = [float(r[m]) / float(obs[(r["country"], r["sex"])][m]) for r in sub]
+            rec[f"med_ratio_{m}"] = float(np.median(ratios))
+        out.append(rec)
+    with (RES_DIR / "smoothness_summary.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(out[0].keys()), lineterminator="\n")
+        w.writeheader()
+        for r in out:
+            w.writerow({k: (f"{v:.6e}" if isinstance(v, float) else v) for k, v in r.items()})
+    print("\n=== SMOOTHNESS (median across pops; ratio = model / observed roughness, per pop) ===")
+    for r in out:
+        print(f"  {r['model']:16s} | " + " | ".join(
+            f"{m.replace('rough_', '')}={r['med_' + m]:.2e} (x{r['med_ratio_' + m]:.3f})" for m in SMOOTH_METRICS))
+    return out
+
+
 
 def main() -> None:
     rows = []
@@ -166,6 +209,7 @@ def main() -> None:
             f"  {r['comparison']:35s} | med={r['median_diff_rmse']:+.4f} | "
             f"wins={r['wins_global']:2d}/42 | p_W(H)={r['wilcoxon_p_holm']:.4g} | p_S(H)={r['sign_p_holm']:.4g}"
         )
+    summarise_smoothness()
 
 
 if __name__ == "__main__":
