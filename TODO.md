@@ -11,9 +11,11 @@ The December 2026 review identified the following improvements to the v1 working
 ## Framing and claims
 
 - [x] **Reframe the headline.** The paper now reports paired country bootstrap intervals and qualifies the comparison against smoothed Li-Lee.
-- [x] **Soften the STLSQ "exact law" claim.** Done: the abstract, Section 7 and Figure 5 now call the quadratics a compact description of the fitted field and explain why $R^2 = 1.000$ is expected. In [closed-loop forecasts](results/field_summary.csv), the quadratic velocity increased median log-RMSE relative to the matched neural refit at all three starting points. Both models retained the neural reaction term.
+- [x] **Soften the STLSQ "exact law" claim.** Done: the abstract, the global transport section and Figure 5 now call the quadratics a compact description of the fitted field and explain why $R^2 = 1.000$ is expected. In [closed-loop forecasts](results/field_summary.csv), the quadratic velocity increased median log-RMSE relative to the matched neural refit at all three starting points. Both models retained the neural reaction term.
 - [x] **Fix the e0-bias ranking claim.** Done: Section 6.1 now says only `Wave-PDE-Global` leads on $e_0$ bias.
 - [x] **Tone down promotional prose.** Done: neutral wording throughout; causal readings of the wave field are now "consistent with".
+
+- [x] **Replace both population-specific UDE outputs.** The [joint substitution and direct refit](results/ude_summary.csv) each increased median log-RMSE relative to the original UDE across three starts. [Term stability](results/ude_stability.csv) was limited. This experiment concerns the independent UDE fits.
 
 ## Smoothness
 

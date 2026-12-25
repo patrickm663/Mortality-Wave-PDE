@@ -945,6 +945,80 @@ Once integrated, the quadratic had higher median log-RMSE than the matched neura
 Removing drift was more costly. At each of the first two starts, $15/42$ restricted fits reached the upper multiplier limit of $2.5$. We therefore added $2.75,3,3.5,4,5,6,8,10$ to the restricted grid for all populations. No optimum reached $10$ and the largest selected value was $6$. This reduced annuity error at the benchmark start but left a substantial difference in log-RMSE. The evidence favours retaining drift conditional on these fields. A shared network retrained from the outset without country drift could respond differently.
 
 
+\section{Can the population-specific UDE be replaced by explicit equations?}
+\label{sec:ude_symbolic}
+
+The pooled experiment retains a neural reaction term. A separate question arises for \texttt{Wave-PDE-UDE}, which learns both corrections independently for each population. Can a pair of short equations reproduce its forecasts, and how much predictive information remains if only the choice of terms is retained?
+
+We fitted each of the $42$ populations three times. For country index $c$ in the benchmark ordering we used seeds $42+c$, $10042+c$ and $20042+c$ for each sex. We sampled the two network outputs before applying the velocity link or the reaction scale at ages $0$--$99$ and $201$ quarterly dates from 1950 to 2000. With $x$ denoting age and $t$ years since 1950, we used
+\[
+ z=(x-50)/50,\qquad s=\tanh((t-30)/18),\qquad
+ P_k(z,s)=\sum_{i+j\leq 3} b^{(k)}_{ij}z^i s^j,\quad k\in\{v,r\}.
+\]
+For each output we fitted the full library by least squares, removed the non-constant term with the smallest absolute coefficient times the sample standard deviation of its basis column and refitted the remaining terms. We repeated this procedure down to an intercept alone. On this nested path we selected the shortest expression within $0.01$ of the full training $R^2$. The library and the tolerance are modelling choices. Neither the holdout mortality rates nor the subsequent network outputs entered this selection.
+
+We then substituted $P_v$ and $P_r$ separately and jointly into the forecasting equation. Joint substitution gives
+\[
+ v=\min\{1,\softplus(v_0+P_v)\},\qquad
+ r=r_0\exp(-x/L_r)+r_\infty+0.04P_r .
+\]
+The two intercepts can be absorbed into $v_0$ and $r_\infty$. The direct refit retained only the selected non-constant terms, set their coefficients to zero and initialised the five mechanistic parameters at the starting values of \texttt{Wave-PDE-Const}. It fitted these parameters and the selected coefficients jointly to observed training log rates using the same multiple-shooting windows, $120$ Adam steps and up to $90$ L-BFGS iterations. We penalised the sum of squared polynomial coefficients by $10^{-4}$ and $D^2$ by $10^{-5}$. The refit therefore tests the information in the selected terms under a new penalty and initialisation. It still depends on the UDE for term selection. All forecasts start from observed mortality in 2000 and run through 2016 without further observations.
+
+\begin{table}[htbp]
+\centering
+\caption{Population-specific UDE replacements over 2001--2016. The first three columns give median log-RMSE across $42$ populations. The final four columns give median log-rate distance from the neural trajectory (root mean square over ages and dates), mean absolute period life expectancy error in years, mean absolute percentage error in period annuity value and the number of populations with lower log-RMSE than the UDE, all for start 1.}
+\label{tab:ude_replace}
+\small
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Specification & Start 1 & Start 2 & Start 3 & Distance & $e_0$ & $a_{65}$ (\%) & Wins \\
+\midrule
+Neural UDE & 0.2589 & 0.2590 & 0.2604 & 0.0000 & 0.675 & 2.422 & -- \\
+Velocity only & 0.2569 & 0.2597 & 0.2671 & 0.0042 & 0.724 & 2.566 & 10 \\
+Reaction only & 0.2677 & 0.2721 & 0.2706 & 0.0188 & 0.858 & 3.153 & 17 \\
+Both corrections & 0.2676 & 0.2722 & 0.2768 & 0.0242 & 0.904 & 3.321 & 14 \\
+Direct refit & 0.2847 & 0.2674 & 0.2830 & 0.0714 & 0.968 & 3.419 & 10 \\
+Mechanistic & 0.2604 & 0.2604 & 0.2604 & 0.0926 & 0.781 & 3.040 & 24 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The median training $R^2$ across $126$ fits was $0.9920$ for the velocity correction and $0.9888$ for the reaction correction. The median approximation error on the network output scale rose from $0.0269$ to $0.0521$ for velocity and from $0.0316$ to $0.0605$ for reaction when moving from the training grid to annual dates in 2001--2016. These errors measure agreement with the network. The forecast comparison in Table~\ref{tab:ude_replace} uses observed mortality.
+
+The reaction approximation moved the median forecast trajectory further from the UDE than the velocity approximation at the benchmark start. Substituting both corrections raised median log-RMSE at all three starts. Differences between the marginal medians can conceal considerable variation across populations. At the first start, for example, substituting velocity alone lowered the marginal median but improved only ten individual forecasts.
+
+\begin{table}[htbp]
+\centering
+\caption{Median within-population differences in log-RMSE, with pointwise $95\%$ percentile intervals from $20{,}000$ resamples of $21$ countries keeping both sexes together. Positive values favour the comparator. The three starts reuse the same observations.}
+\label{tab:ude_pairs}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Model & Comparator & Start 1 & Start 2 & Start 3 \\
+\midrule
+Both & UDE & $0.00441$ & $0.00334$ & $0.00274$ \\
+ &  & $[0.00014,0.00857]$ & $[0.00042,0.00958]$ & $[0.00004,0.00939]$ \\
+Refit & UDE & $0.01099$ & $0.00809$ & $0.00765$ \\
+ &  & $[0.00333,0.02149]$ & $[0.00285,0.01846]$ & $[0.00207,0.02396]$ \\
+Refit & Mechanistic & $0.02261$ & $0.01370$ & $0.01863$ \\
+ &  & $[0.00477,0.03336]$ & $[0.00442,0.03585]$ & $[0.00191,0.03264]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The direct refit used a median of $14$ coefficients (range $9$--$22$), including the five mechanistic parameters. At each start its median log-RMSE exceeded that of the five-parameter model, and the paired comparisons also favoured the simpler model (Table~\ref{tab:ude_pairs}). At the benchmark start the velocity cap bound at $3{,}439$ of $67{,}200$ annual age cells in eight populations for the refit, compared with $1{,}724$ cells in two populations for the original UDE and $1{,}731$ cells in two populations for joint substitution. The direct refit changes the optimisation and the penalty as well as the coefficients, so this comparison cannot isolate a single cause of the loss in accuracy.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{../plots/fig9_ude_terms.png}
+\caption{Selection of non-constant terms by sex across $21$ countries. Each pale bar extends to the number selecting the term at least once. The darker portion counts countries selecting it at all three starts. Age and time enter as $z$ and $s$.}
+\label{fig:ude_terms}
+\end{figure}
+
+Linear age and time terms recur frequently (Figure~\ref{fig:ude_terms}), but agreement on the complete set of non-constant terms was uncommon. Of $42$ populations, $11$ retained the same velocity terms at all three starts, $6$ retained the same reaction terms and only $5$ satisfied both conditions. This criterion concerns the choice of terms alone and allows their coefficients to differ. The results offer little support for a unique equation within this cubic library.
+
+As numerical checks, the selection procedure recovered the three terms of a synthetic sparse polynomial. We differentiated the four Runge--Kutta stages in reverse within each shooting window and checked the result against forward automatic differentiation and five-point finite differences at three parameter vectors. The largest absolute discrepancy with finite differences was below $4\times10^{-12}$. Across $756$ forecast runs, tightening the adaptive solver tolerances changed annual log rates by at most $6.0\times10^{-6}$. The tighter solution agreed with a separate fourth-order Runge--Kutta integration using $16$ steps per year to within $5.7\times10^{-7}$.
+
 \section{A Historical Projection to 2050}
 \label{sec:projection}
 

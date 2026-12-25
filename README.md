@@ -42,6 +42,21 @@ The [spatial check](results/spatial_check.csv) compares upwind and centred advec
 
 The same summary covers five overlapping forecast origins and temporary cohort annuities. Against standard Li-Lee, the pooled PDE had lower median log-RMSE twice and lower temporary annuity MAPE at all five origins. With common smoothed anchors, Li-Lee had lower cohort error in 1980. The [2050 figure](plots/fig7_projection_2050.png) and [annual country paths](results/projection_2050.csv) use separate fits through 2016. The range across countries is descriptive and excludes uncertainty about future shocks.
 
+### Replacing both population-specific UDE corrections
+
+The [six-way comparison](results/ude_summary.csv) uses 42 populations with three starts each. The polynomial replacements are integrated in the PDE over 2001–2016. Each start uses the same historical observations. The table reports median log-RMSE across populations.
+
+| Specification | Start 1 | Start 2 | Start 3 |
+|---|---:|---:|---:|
+| Neural UDE | 0.2589 | 0.2590 | 0.2604 |
+| Replace velocity | 0.2569 | 0.2597 | 0.2671 |
+| Replace reaction | 0.2677 | 0.2721 | 0.2706 |
+| Replace both | 0.2676 | 0.2722 | 0.2768 |
+| Refit selected terms from scratch | 0.2847 | 0.2674 | 0.2830 |
+| Mechanistic PDE | 0.2604 | 0.2604 | 0.2604 |
+
+The [polynomials](results/ude_paths.csv) fitted the neural residuals closely on the training grid. Joint substitution worsened median forecast error at all three starts. The [independent refits](results/ude_refits.csv) used a median of 14 parameters and trailed the five-parameter mechanistic model at every start. Only five populations retained the same sets of terms for both outputs across all starts. See the [term selection figure](plots/fig9_ude_terms.png), [stability counts](results/ude_stability.csv) and [individual scores](results/ude_scores.csv). The comparison is retrospective and specific to the polynomial library and selection rule.
+
 ### Temporary cohort annuity bands
 
 The [coverage backtest](results/cohort_coverage.csv) uses the most recent fully observed 15-year cohort at each eligible origin. For each country the score is the larger absolute log error across sexes. A pair is covered only when both realised values fall within their respective bands. The pooled PDE’s 90% target covered 21 of 21 pairs at the 1995 origin and 13 of 21 at the 2000 origin. The band width fell from 16.45% to 3.26% of the forecast. The two evaluations overlap and do not establish future coverage. [Individual intervals](results/cohort_bands.csv) are available for six forecasting rules.
@@ -165,14 +180,18 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 ├── data/
 │   └── hmd_cohort_summary.csv           # Panel coverage summary (raw HMD CSVs excluded)
 ├── results/                             # Canonical verification, benchmark & STLSQ CSVs
-└── plots/                               # Manuscript PNG figures (fig1–fig8)
+└── plots/                               # Manuscript PNG figures (fig1–fig9)
 ```
 
 ## Rebuilding the paper
 
 Changes to the manuscript alone require only the Tectonic step. To regenerate the tables and figures from the saved fits, use the Python steps in part 3 below. The spatial check and projection plot also use the local HMD panel. The published LaTeX tables are embedded, so compare their entries with the regenerated CSVs after changing a model or statistic.
 
-The original benchmark and the two additional Julia experiments are independent. Changes to the rolling protocol or the ablations require `run_revision.jl` and `review_checks.py`. Changes to the long-range scenario require `project_2050.jl` and `plot_projection.py`. The conditional profiles and symbolic check use `export_pooled_fits.jl` to save the six shared networks and country coefficients, `conditional_fields.jl` to refit country terms and `summarise_fields.py` to summarise forecasts and draw the loss surfaces. The historical interval check needs only `revision_per_pop.csv` and `cohort_intervals.py`. Changes to the shared solver can affect all experiments.
+The benchmark and the follow-up experiments have separate entry points. Changes to the rolling protocol or the ablations require `run_revision.jl` and `review_checks.py`. Changes to the long-range scenario require `project_2050.jl` and `plot_projection.py`. The conditional profiles and symbolic check use `export_pooled_fits.jl` to save the six shared networks and country coefficients, `conditional_fields.jl` to refit country terms and `summarise_fields.py` to summarise forecasts and draw the loss surfaces. The historical interval check needs only `revision_per_pop.csv` and `cohort_intervals.py`. Changes to the shared solver can affect all experiments.
+
+The population-specific UDE experiment starts from `ude_fits.csv`, which stores the trained weights and the five raw mechanistic parameters. Re-run `export_ude_fits.jl` only when changing the neural training. The symbolic experiment uses the original panel and those saved weights. It checks synthetic sparse recovery and the discrete RK4 gradient before running. Each forecast is compared with tighter tolerances and a separate RK4 rollout. Run the two Julia scripts with fewer threads if memory is limited.
+
+In `ude_paths.csv`, filter on `selected=1` for the deployed equations. The labels `x` and `s` mean normalised age (age minus 50, divided by 50) and saturating time tanh((year − 1980)/18). Repeated letters denote products. The velocity correction enters before softplus and the cap. Multiply the reaction correction by 0.04. In `ude_refits.csv` the intercepts are absorbed into the mechanistic parameters, and only the selected non-constant terms are eligible for fitting. The raw transformations are the same as in `vr_ude`. The independent refit uses the original mechanistic starting values and zero polynomial coefficients.
 
 ## Reproducing the Results
 
@@ -200,12 +219,16 @@ julia --project=. scripts/run_revision.jl
 julia --project=. scripts/project_2050.jl
 julia --project=. scripts/export_pooled_fits.jl
 julia --project=. scripts/conditional_fields.jl
+julia -t4 --project=. scripts/export_ude_fits.jl
+julia -t4 --project=. scripts/symbolic_ude.jl
 
 # 3. Summarise metrics, build figures, and compile the preprint
 python3 scripts/summarise_results.py
 python3 scripts/review_checks.py
 python3 scripts/cohort_intervals.py
 python3 scripts/summarise_fields.py
+python3 scripts/summarise_ude.py
+python3 scripts/plot_ude.py
 python3 scripts/spatial_check.py
 python3 scripts/make_figures.py
 python3 scripts/plot_projection.py
@@ -221,7 +244,7 @@ CI re-fits the nine quick models on every push (`scripts/check_reproducibility.j
 The working paper is explicitly exploratory. Key gaps identified during internal review form the roadmap below. Further improvements from the December 2026 review, including the forecast-smoothness follow-ups, are tracked in [TODO.md](TODO.md). Together they form the roadmap for a stronger v2 revision:
 
 1. **Transport and drift.** The [conditional profiles](results/conditional_summary.csv) hold the shared network fixed and refit the other country coefficients. All 42 multiplier minima are interior, but eight near-minimum regions reach a grid edge. [Japan and Finland](plots/fig8_conditional_profiles.png) illustrate the compensation between transport and drift. Joint profiling with the shared weights re-estimated remains open.
-2. **Closed-loop verification.** Across three paired starts, replacing the velocity with a joint age–time quadratic increased median log-RMSE relative to matched country refits. For the benchmark start the change was 0.2486 to 0.2560. Removing country drift raised it to 0.3207, or 0.3238 with the extended grid. These [refits](results/field_summary.csv) retain the neural reaction term. A fully symbolic reaction model would be a separate experiment.
+2. **Closed-loop verification.** Across three paired starts, replacing the velocity with a joint age–time quadratic increased median log-RMSE relative to matched country refits. For the benchmark start the change was 0.2486 to 0.2560. Removing country drift raised it to 0.3207, or 0.3238 with the extended grid. These [refits](results/field_summary.csv) retain the neural reaction term. The separate population-specific UDE experiment above replaces both corrections. Replacing the pooled reaction field remains open.
 3. **Actuarial uncertainty.** Historical error bands for 15-year temporary cohort annuities showed unstable coverage across two origins. Future work could incorporate death counts and exposures and propagate parameter and trend uncertainty into cohort values.
 4. **Broader baselines and temporal splits.** The current five origins end in 2000. A prospective test would require a frozen model and later mortality data. The 2050 projections extrapolate from 2016 and cannot evaluate subsequent shocks.
 
