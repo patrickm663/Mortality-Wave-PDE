@@ -2,6 +2,25 @@
 
 The December 2026 review identified the following improvements to the v1 working paper. The [README](README.md#known-limitations--v2-roadmap) tracks the experiments on transport, drift, symbolic velocity and annuity uncertainty, along with the remaining research questions.
 
+## Next priority — symbolic recovery beyond polynomials
+
+Can a small set of age functions reproduce the population-specific UDE forecasts more reliably than the cubic library? The main comparison should hold the parameter count fixed so that any gain can be attributed to the choice of functions.
+
+### Evidence so far
+
+- [x] **Replace both UDE corrections.** [Joint substitution and direct refitting](results/ude_summary.csv) each raised median forecast log-RMSE relative to the neural UDE at all three starts. Only 5 of 42 populations retained the same [sets of terms](results/ude_stability.csv) for both corrections across starts.
+- [x] **Select equations by training trajectory error.** [Scoring 12,600 candidate pairs](results/trajectory_grid.csv) reduced training error under both matched and unrestricted searches. Every [paired country bootstrap interval](results/trajectory_summary.csv) comparing either search with the original field selection included zero. At the third start, unrestricted selection improved 19 forecasts, worsened 18 and tied five.
+
+### Proposed experiment
+
+- [ ] **Define the candidate library.** Add Gompertz-type exponentials for adult ages, logistic transitions and Gaussian profiles for the young-adult hump. Test each family separately before combining them. Retain the existing time transformation. Record the centres, widths and slopes, and count any fitted shape parameters.
+- [ ] **Choose the specification using earlier years.** Train the UDE and derive candidate equations on 1950–1990 alone. Use 1991–2000 to select the library, sparsity rule and complexity budget. Freeze those choices before refitting through 2000. The [saved UDE fits](results/ude_fits.csv) already use 1991–2000 and are unsuitable for that validation step.
+- [ ] **Check recovery and numerical accuracy.** Recover known terms from synthetic fields with irrelevant candidates present. Check for nearly redundant functions, record velocity cap frequencies and compare integrated forecasts under tighter tolerances and independent RK4 integration.
+- [ ] **Run the closed-loop comparison.** Across 42 populations and the same three starts, replace velocity alone, reaction alone and both together. Refit the selected equations from fresh coefficients. Compare with the matched-size cubic, neural UDE and five-parameter mechanistic PDE on 2001–2016. Keep this evaluation explicitly retrospective.
+- [ ] **Assess predictive value and stability separately.** Report paired log-RMSE differences with country bootstrap intervals, wins and ties, period life expectancy and annuity errors, and term agreement across starts by sex. Check whether Gaussian terms reduce the male hump error at year 16. Publish the equations, individual scores and reproducible summaries even if the richer library gives no consistent gain.
+
+The pooled model remains a separate question. Its [velocity experiment](results/field_summary.csv) retained the neural reaction field.
+
 ## Could change the headline result
 
 - [x] **Jump-off-anchored classical baselines.** Done (December 2026): `LC-Full-JO`, `LC-Recent-JO` and `Li-Lee-JO` (`scripts/run_jumpoff_baselines.jl`) start from the observed 2000 curve. Anchoring alone does not explain the PDE advantage: `Wave-PDE-Global` beats them on 41, 40 and 35 of 42 populations. Jump-off fixes `LC-Full`'s raw-rate blow-up (70.75 → 3.22) but worsens `LC-Recent` and `Li-Lee`, which carry the raw anchor's noise forward. A natural follow-up is to give all anchored models, PDEs included, the same smoothed anchor (see Smoothness).
@@ -14,8 +33,6 @@ The December 2026 review identified the following improvements to the v1 working
 - [x] **Soften the STLSQ "exact law" claim.** Done: the abstract, the global transport section and Figure 5 now call the quadratics a compact description of the fitted field and explain why $R^2 = 1.000$ is expected. In [closed-loop forecasts](results/field_summary.csv), the quadratic velocity increased median log-RMSE relative to the matched neural refit at all three starting points. Both models retained the neural reaction term.
 - [x] **Fix the e0-bias ranking claim.** Done: Section 6.1 now says only `Wave-PDE-Global` leads on $e_0$ bias.
 - [x] **Tone down promotional prose.** Done: neutral wording throughout; causal readings of the wave field are now "consistent with".
-
-- [x] **Replace both population-specific UDE outputs.** The [joint substitution and direct refit](results/ude_summary.csv) each increased median log-RMSE relative to the original UDE across three starts. [Term stability](results/ude_stability.csv) was limited. This experiment concerns the independent UDE fits.
 
 ## Smoothness
 
