@@ -1,6 +1,6 @@
 # TODO — v2 Improvements
 
-Improvements identified in the December 2026 review of the v1 working paper. They complement the existing *Known Limitations & v2 Roadmap* in the [README](README.md), which already covers the advection–drift collinearity, closed-loop symbolic verification, a Poisson likelihood with uncertainty quantification, and broader baselines such as CBD, APC and `LocalGLMnet`. Items are grouped by how much they could change the paper's conclusions.
+The December 2026 review identified the following improvements to the v1 working paper. The [README](README.md#known-limitations--v2-roadmap) tracks the experiments on transport, drift, symbolic velocity and annuity uncertainty, along with the remaining research questions.
 
 ## Could change the headline result
 
@@ -11,13 +11,13 @@ Improvements identified in the December 2026 review of the v1 working paper. The
 ## Framing and claims
 
 - [x] **Reframe the headline.** The paper now reports paired country bootstrap intervals and qualifies the comparison against smoothed Li-Lee.
-- [x] **Soften the STLSQ "exact law" claim.** Done: the abstract, Section 7 and Figure 5 now call the quadratics a compact description of the fitted field and explain why $R^2 = 1.000$ is expected; the closed-loop and multi-seed checks remain open (README item 2).
+- [x] **Soften the STLSQ "exact law" claim.** Done: the abstract, Section 7 and Figure 5 now call the quadratics a compact description of the fitted field and explain why $R^2 = 1.000$ is expected. In [closed-loop forecasts](results/field_summary.csv), the quadratic velocity increased median log-RMSE relative to the matched neural refit at all three starting points. Both models retained the neural reaction term.
 - [x] **Fix the e0-bias ranking claim.** Done: Section 6.1 now says only `Wave-PDE-Global` leads on $e_0$ bias.
 - [x] **Tone down promotional prose.** Done: neutral wording throughout; causal readings of the wave field are now "consistent with".
 
 ## Smoothness
 
-Roughness is now reported in the paper (Section 6.3, Table 7, Figures 3–4) and in `results/smoothness_summary.csv`. These items follow from those results; none has been attempted yet.
+Roughness is now reported in the paper (Section 6.3, Table 7, Figures 3–4) and in `results/smoothness_summary.csv`. The first four follow-up studies are complete. The age-dependent sink and the choice of roughness reference remain open.
 
 - [x] **Anchor-year noise at short horizons.** Done (December 2026): `scripts/run_anchor_smoothing.jl` (Section 6.5). Validation-selected smoothed anchors remove the inherited noise from the PDE forecasts without changing their accuracy, and bring the jump-off factor models closer to `Wave-PDE-Global` on log-RMSE while still trailing on $e_0$ and $a_{65}$.
 - [x] **Select anchors on more than log-RMSE.** Done (December 2026): a composite validation score (log-RMSE, $e_0$, $a_{65}$) alone still picks lagged averages for the PDEs, because the lag helps on the 1991–2000 validation decade and hurts after 2000; excluding lagged anchors by construction and selecting among lag-free ones improves every anchored model without changing $e_0$ or $a_{65}$ (Section 6.5, Table 11). A trend-adjusted multi-year anchor, which would also average out noise across years, remains untested.

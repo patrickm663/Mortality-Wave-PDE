@@ -42,6 +42,10 @@ The [spatial check](results/spatial_check.csv) compares upwind and centred advec
 
 The same summary covers five overlapping forecast origins and temporary cohort annuities. Against standard Li-Lee, the pooled PDE had lower median log-RMSE twice and lower temporary annuity MAPE at all five origins. With common smoothed anchors, Li-Lee had lower cohort error in 1980. The [2050 figure](plots/fig7_projection_2050.png) and [annual country paths](results/projection_2050.csv) use separate fits through 2016. The range across countries is descriptive and excludes uncertainty about future shocks.
 
+### Temporary cohort annuity bands
+
+The [coverage backtest](results/cohort_coverage.csv) uses the most recent fully observed 15-year cohort at each eligible origin. For each country the score is the larger absolute log error across sexes. A pair is covered only when both realised values fall within their respective bands. The pooled PDE’s 90% target covered 21 of 21 pairs at the 1995 origin and 13 of 21 at the 2000 origin. The band width fell from 16.45% to 3.26% of the forecast. The two evaluations overlap and do not establish future coverage. [Individual intervals](results/cohort_bands.csv) are available for six forecasting rules.
+
 ### Projection through 2050
 
 ![Historical and projected median period life expectancy and age profiles](plots/fig7_projection_2050.png)
@@ -161,14 +165,14 @@ Accuracy averages over cells, so we also measure how smooth each forecast age pr
 ├── data/
 │   └── hmd_cohort_summary.csv           # Panel coverage summary (raw HMD CSVs excluded)
 ├── results/                             # Canonical verification, benchmark & STLSQ CSVs
-└── plots/                               # Manuscript PNG figures (fig1–fig7)
+└── plots/                               # Manuscript PNG figures (fig1–fig8)
 ```
 
 ## Rebuilding the paper
 
 Changes to the manuscript alone require only the Tectonic step. To regenerate the tables and figures from the saved fits, use the Python steps in part 3 below. The spatial check and projection plot also use the local HMD panel. The published LaTeX tables are embedded, so compare their entries with the regenerated CSVs after changing a model or statistic.
 
-The original benchmark and the two additional Julia experiments are independent. Changes to the rolling protocol or the ablations require `run_revision.jl` and `review_checks.py`. Changes to the long-range scenario require `project_2050.jl` and `plot_projection.py`. Changes to the shared solver can affect all three.
+The original benchmark and the two additional Julia experiments are independent. Changes to the rolling protocol or the ablations require `run_revision.jl` and `review_checks.py`. Changes to the long-range scenario require `project_2050.jl` and `plot_projection.py`. The conditional profiles and symbolic check use `export_pooled_fits.jl` to save the six shared networks and country coefficients, `conditional_fields.jl` to refit country terms and `summarise_fields.py` to summarise forecasts and draw the loss surfaces. The historical interval check needs only `revision_per_pop.csv` and `cohort_intervals.py`. Changes to the shared solver can affect all experiments.
 
 ## Reproducing the Results
 
@@ -194,10 +198,14 @@ julia --project=. scripts/run_hump_masks.jl         # ~23 min on a phone
 # Additional refits for the revised paper
 julia --project=. scripts/run_revision.jl
 julia --project=. scripts/project_2050.jl
+julia --project=. scripts/export_pooled_fits.jl
+julia --project=. scripts/conditional_fields.jl
 
 # 3. Summarise metrics, build figures, and compile the preprint
 python3 scripts/summarise_results.py
 python3 scripts/review_checks.py
+python3 scripts/cohort_intervals.py
+python3 scripts/summarise_fields.py
 python3 scripts/spatial_check.py
 python3 scripts/make_figures.py
 python3 scripts/plot_projection.py
@@ -212,9 +220,9 @@ CI re-fits the nine quick models on every push (`scripts/check_reproducibility.j
 
 The working paper is explicitly exploratory. Key gaps identified during internal review form the roadmap below. Further improvements from the December 2026 review, including the forecast-smoothness follow-ups, are tracked in [TODO.md](TODO.md). Together they form the roadmap for a stronger v2 revision:
 
-1. **Advection–drift collinearity in `Wave-PDE-Global`:** On the adult Gompertz wall, horizontal advection ($-\alpha_c v_{\mathrm{glob}}\partial_x u$) and constant vertical drift ($-r_{\infty,c}$) are nearly collinear, allowing extreme multipliers (such as Finland Male at $\alpha_c = 1.83$ with $r_{\infty,c} = -0.0193$) that also hit the hard `min(..., 1.0)` velocity clamp. The current profile-loss audit covers `Wave-PDE-Const` only; v2 should run a 2D identifiability audit on `Wave-PDE-Global` directly and evaluate constraining $r_{\infty,c}$ or applying hierarchical shrinkage on $\alpha_c$.
-2. **Closed-loop symbolic verification:** STLSQ is currently fitted post hoc to the year-$2000$ slice of $v_{\mathrm{glob}}(x,t)$. Refitting a closed-loop `Wave-PDE-Symbolic` model with the quadratic plugged back into the PDE, distilling $(x,t)$ jointly, and running multi-seed stability checks will confirm whether the shape is structural rather than architecture-dependent.
-3. **Actuarial uncertainty.** The revision evaluates 15-year temporary cohort annuities. Future work could incorporate death counts and exposures and propagate parameter and trend uncertainty into cohort values.
+1. **Transport and drift.** The [conditional profiles](results/conditional_summary.csv) hold the shared network fixed and refit the other country coefficients. All 42 multiplier minima are interior, but eight near-minimum regions reach a grid edge. [Japan and Finland](plots/fig8_conditional_profiles.png) illustrate the compensation between transport and drift. Joint profiling with the shared weights re-estimated remains open.
+2. **Closed-loop verification.** Across three paired starts, replacing the velocity with a joint age–time quadratic increased median log-RMSE relative to matched country refits. For the benchmark start the change was 0.2486 to 0.2560. Removing country drift raised it to 0.3207, or 0.3238 with the extended grid. These [refits](results/field_summary.csv) retain the neural reaction term. A fully symbolic reaction model would be a separate experiment.
+3. **Actuarial uncertainty.** Historical error bands for 15-year temporary cohort annuities showed unstable coverage across two origins. Future work could incorporate death counts and exposures and propagate parameter and trend uncertainty into cohort values.
 4. **Broader baselines and temporal splits.** The current five origins end in 2000. A prospective test would require a frozen model and later mortality data. The 2050 projections extrapolate from 2016 and cannot evaluate subsequent shocks.
 
 ## Licence & Attribution

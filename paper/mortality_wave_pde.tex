@@ -100,7 +100,7 @@ We model annual log mortality at ages $0$--$99$ using an advection--diffusion--r
 
 After fitting on $1950$--$2000$, the pooled model achieved a median log-RMSE of $0.2513$ across $42$ populations in $2001$--$2016$, compared with $0.2672$ for Li--Lee. The median paired difference was $-0.0118$ (country bootstrap $95\%$ interval $[-0.0322,0.0058]$). Mean absolute errors in period life expectancy were $0.68$ and $1.29$ years respectively. Mean absolute percentage errors in period annuities at age $65$ were $2.41\%$ and $4.72\%$, with signed biases of $-0.69\%$ and $-4.20\%$. When both models started from the same age-smoothed curve, all three paired intervals included zero.
 
-The evaluation is retrospective because development used the forecast period. Across five historical origins the PDE has lower median log-RMSE than Li--Lee twice and lower $15$-year cohort annuity MAPE at all five. From $2016$ the PDE projects median life expectancy of $89.6$ years for women and $87.3$ for men in $2050$, with age-zero rates falling by about $90\%$. The numerical scheme itself smooths the age profile, and the model understates the male young-adult mortality hump at long horizons. Transport and vertical drift can produce similar improvements at adult ages, limiting biological interpretation of the fitted velocities.
+The evaluation is retrospective because development used the forecast period. Across five historical origins the PDE has lower median log-RMSE than Li--Lee twice and lower $15$-year cohort annuity MAPE at all five. From $2016$ the PDE projects median life expectancy of $89.6$ years for women and $87.3$ for men in $2050$, with age-zero rates falling by about $90\%$. The numerical scheme itself smooths the age profile, and the model understates the male young-adult mortality hump at long horizons. Transport and drift can offset each other. Removing drift worsened forecasts under all three fitted fields per sex.
 
 \vspace{4pt}
 \textbf{Keywords:} Mortality Forecasting $\cdot$ Advection--Diffusion--Reaction PDE $\cdot$ Universal Differential Equations $\cdot$ Multi-Population Deep Learning $\cdot$ Annuity Valuation $\cdot$ Human Mortality Database $\cdot$ Solvency II
@@ -795,6 +795,39 @@ The ranking depends on the historical origin (Table~\ref{tab:origins}). In 1980 
 
 The PDE has lower cohort MAPE than standard Li--Lee at all five origins, although its median log-RMSE is lower at only two. For the 2000 origin the mean paired cohort error difference is $-1.51$ percentage points ($95\%$ country bootstrap interval $[-2.15,-0.84]$). With common WH anchors this narrows to $-0.49$ points ($[-0.92,0.03]$). At that origin the benchmark PDE's mean signed cohort error is $-0.94\%$. The aggregate error, $100\sum_i(\widehat A_i-A_i)/\sum_i A_i$, is $-0.89\%$ with one contract per population.
 
+\subsection{How well do historical annuity errors predict subsequent uncertainty?}
+\label{sec:bands}
+
+The bootstrap intervals above quantify uncertainty about comparisons across the observed countries. A different question arises when an actuary wants a range of possible future cohort values for one country. With the five existing origins, we can test a simple historical error rule twice. At $T=1995$ and $2000$ we use forecasts made at $T-15$, the most recent origin whose full $15$-payment outcome is observable by $T$. For each country $c$, take the larger absolute log error across the two sexes,
+\[
+s_c=\max_g\left|\log\{\widehat A_{c,g}(T-15)/A_{c,g}(T-15)\}\right|.
+\]
+For a target coverage $p$, let $q$ be the score at ascending rank $\lceil 22p\rceil$ among the $21$ countries. For each sex the band at $T$ is $\widehat A_{c,g}(T)[\exp(-q),\exp(q)]$. A country counts as covered only if both realised values fall inside. This rule uses the country as the unit and scales the width with the forecast. The repeated countries and changing historical conditions preclude a distribution-free coverage guarantee.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Historical error bands for temporary cohort annuities. Width is the full interval length as a percentage of the point forecast. Coverage counts countries out of 21.}
+\label{tab:bands}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{1995 origin} & \multicolumn{2}{c}{2000 origin}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Model & Target & Width & Covered & Width & Covered\\
+\midrule
+Pooled PDE & 80\% & 13.04\% & 21 & 3.09\% & 13\\
+Li--Lee & 80\% & 10.51\% & 16 & 11.72\% & 18\\
+Pooled PDE & 90\% & 16.45\% & 21 & 3.26\% & 13\\
+Li--Lee & 90\% & 13.32\% & 19 & 14.10\% & 20\\
+Pooled PDE (WH) & 90\% & 16.22\% & 21 & 3.26\% & 13\\
+Li--Lee-JO (WH) & 90\% & 7.04\% & 15 & 7.33\% & 19\\
+Adult shift & 90\% & 8.64\% & 18 & 6.73\% & 15\\
+Persistence & 90\% & 8.51\% & 15 & 8.26\% & 17\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The relatively small PDE errors in 1985 produced narrow bands for 2000. At the $90\%$ target these covered $33/42$ individual values but only $13/21$ country pairs (Table~\ref{tab:bands}). Standard Li--Lee covered $20/21$ pairs with bands more than four times as wide. The apparent precision of the pooled point forecasts therefore did not transfer reliably across periods. With two overlapping evaluations we would not use these bands for capital calculations or extrapolate them to 2050.
+
 \section{Global Transport Profiles and Identifiability}
 \label{sec:discovery}
 
@@ -810,7 +843,7 @@ Figure~\ref{fig:global} visualises the shared wave-speed field learned by \textt
     v^{\mathrm{STLSQ}}_{\mathrm{glob,F}}(x, 2000) &= 0.463 + 0.078\,\tilde{x}_a - 0.024\,\tilde{x}_a^2 \qquad (R^2 = 1.000), \\
     v^{\mathrm{STLSQ}}_{\mathrm{glob,M}}(x, 2000) &= 0.540 + 0.170\,\tilde{x}_a - 0.044\,\tilde{x}_a^2 \qquad (R^2 = 1.000).
 \end{align}
-Because $v_{\mathrm{glob}}$ is produced by a smooth $2 \to 4 \to 2$ $\tanh$ network and the candidate library has only four terms, this near-perfect fit mainly reflects the smoothness of the learned field. The quadratics are a compact, interpretable description of the fitted model rather than evidence of a law of mortality; establishing more would need a closed-loop refit with the quadratic inside the PDE and stability checks across random seeds.
+Because $v_{\mathrm{glob}}$ is produced by a smooth $2 \to 4 \to 2$ $\tanh$ network and the candidate library has only four terms, this near-perfect fit mainly reflects the smoothness of the learned field. These cross-sectional quadratics summarise a fitted field at one date. Section~\ref{sec:closed} examines a time-varying replacement inside the differential equation.
 
 Before capping, Female multipliers span $0.48$ (\texttt{DNK}, \texttt{CAN}) to $1.25$ (\texttt{JPN}), corresponding to $0.22$--$0.57$\,yr/yr at age $65$; Male multipliers span $0.33$ (\texttt{JPN}) and $0.39$ (\texttt{BGR}) up to $1.35$ (\texttt{AUT}) and $1.83$ (\texttt{FIN}), with a lower fitted multiplier for the United States ($\alpha_{\mathrm{USA,M}} = 0.57$).
 
@@ -858,6 +891,60 @@ The speed cap binds for Finnish men at $34$ of $60$ adult ages in $2000$ and $36
 % ==============================================================================
 % 9. Discussion
 % ==============================================================================
+\subsection{Conditional profiles for the pooled model}
+\label{sec:conditional}
+
+To examine how the transport multiplier and drift interact in the pooled model, we held each sex's trained neural field fixed and refitted the four country coefficients. Conditional on the field, each country contributes a separate penalised loss. We evaluated $\alpha_c$ from $0.1$ to $2.5$ in steps of $0.1$ and $D_c$ from $0.025$ to $0.475$ in steps of $0.025$, adding the original fitted value to each grid. At each pair the differential equation is linear in its state, with forcing affine in $(\beta_c,r_{\infty,c})$. Each RK4 stage therefore preserves this affine dependence, and the penalised training loss is quadratic in these two coefficients. We recovered the quadratic from six evaluations and minimised it analytically with $\beta_c\geq 10^{-8}$.
+
+For the one-dimensional profile we minimised over both coefficients and the diffusivity grid. For the two-dimensional surfaces we fixed drift in steps of $0.005$ from $-0.10$ to $0.10$ per year and minimised over the sink multiplier and diffusivity. We also evaluated a restricted specification with zero drift. Each comparison uses the same training observations, country penalties and forecast anchor.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{../plots/fig8_conditional_profiles.png}
+\caption{Conditional country loss relative to its minimum for two populations with large fitted multipliers. The line gives the continuous optimum in drift at each multiplier after refitting the sink multiplier and diffusivity. The shared network is held fixed at the benchmark fit.}
+\label{fig:conditional}
+\end{figure}
+
+All $42$ conditional minima lie inside the multiplier grid and none of the profiles is monotone. Yet the median span of multipliers within $1\%$ of minimum country loss is $0.508$. In eight populations this region reaches a grid endpoint, so its full extent is unknown. The span is $0.40$ for Japanese women and at least $1.60$ for Finnish men (Figure~\ref{fig:conditional}). In both examples the preferred drift falls as the multiplier rises. If we impose zero drift, the minimum penalised country loss increases by a median $9.11\%$. A parameter may be useful for forecasting even when its contribution is difficult to separate from another term. Allowing the shared weights to change would introduce further possible compensation.
+
+\subsection{Replacing the neural velocity inside the forecasting equation}
+\label{sec:closed}
+
+A quadratic approximation at a single date cannot on its own generate a time-varying velocity. We therefore fit a separate joint approximation to the neural velocity over the $100$ ages and $201$ quarter-year training nodes from 1950 to 2000. Using $z=(x-50)/50$ and $s=\tanh((t-30)/18)$, where $t$ counts years since 1950, we estimate by least squares
+\[
+\widetilde v(x,t)=\min\{1,\max\{0,b_0+b_1z+b_2s+b_3z^2+b_4zs+b_5s^2\}\}.
+\]
+We apply the original country multiplier and speed cap to this field and leave the neural reaction term intact. We then refit the country coefficients on the same grid as for the neural velocity and integrate the modified equation through 2016. The comparison tests the consequences of replacing velocity alone. The resulting model still depends on the learned reaction.
+
+We used the first three starts in the existing seed sequence for each sex, including the benchmark seeds, without ranking the fits by forecast performance. As implementation checks, the polynomial fit recovered a synthetic quadratic including its zero coefficients within $10^{-10}$, and the analytical conditional minima at the original multiplier and diffusivity agreed with direct loss evaluations within $10^{-10}$. Across all modified forecasts, annual log rates from the standard adaptive solve and a finer RK4 rollout agreed with a tighter adaptive solve to within $10^{-4}$.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Closed-loop forecasts for 2001--2016. Starts pair female and male seeds $(42,142)$, $(10037,10038)$ and $(10074,10075)$. Columns give median log-RMSE over 42 populations and mean actuarial errors for the benchmark start. The last two rows suppress the country drift with the neural field fixed.}
+\label{tab:refit}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{Median log-RMSE} & \multicolumn{2}{c}{Start 1}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}
+Specification & Start 1 & Start 2 & Start 3 & $e_0$ MAE (yr) & $a_{65}$ MAPE\\
+\midrule
+Original joint fit & 0.2513 & 0.2535 & 0.2552 & 0.676 & 2.41\%\\
+Neural velocity, country refit & 0.2486 & 0.2516 & 0.2552 & 0.624 & 2.27\%\\
+Quadratic velocity, country refit & 0.2560 & 0.2615 & 0.2656 & 0.635 & 2.28\%\\
+Zero drift & 0.3207 & 0.3267 & 0.3026 & 0.838 & 3.19\%\\
+Zero drift, extended grid & 0.3238 & 0.3253 & 0.3026 & 0.739 & 2.87\%\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+The quadratic explained $97.3$--$99.4\%$ of the variation in the trained velocity over the training grid. Evaluating the same coefficients against the neural velocity at annual nodes in 2001--2016 gave $R^2$ between $0.535$ and $0.978$. These are comparisons with the neural field, not with observed mortality. All six neural fields had a higher fitted velocity at age $99$ than at $40$ in 2000, although the difference for women ranged from $0.054$ to $0.163$ yr/yr.
+
+Once integrated, the quadratic had higher median log-RMSE than the matched neural refit at every start (Table~\ref{tab:refit}). At the first start it improved just $4/42$ population forecasts. The median paired increase was $0.00185$ (country bootstrap $95\%$ interval $[0.00102,0.00344]$). The difference in period annuity error was small at this start. A close approximation to a single age profile therefore provides limited evidence about forecast fidelity across time.
+
+Removing drift was more costly. At each of the first two starts, $15/42$ restricted fits reached the upper multiplier limit of $2.5$. We therefore added $2.75,3,3.5,4,5,6,8,10$ to the restricted grid for all populations. No optimum reached $10$ and the largest selected value was $6$. This reduced annuity error at the benchmark start but left a substantial difference in log-RMSE. The evidence favours retaining drift conditional on these fields. A shared network retrained from the outset without country drift could respond differently.
+
+
 \section{A Historical Projection to 2050}
 \label{sec:projection}
 
@@ -912,7 +999,7 @@ Six limitations warrant explicit acknowledgement. First, our controlled neural b
 
 \subsection{Directions for Future Research}
 
-A prospective evaluation would freeze the model, anchor selection and comparison rules before accessing later data. Death counts and exposures would support a likelihood that accommodates zero deaths directly. Joint modelling of the sexes could constrain implausible long-run divergence. Further work should profile pooled coefficients under refitting, compare spatial schemes during training and propagate trend and parameter uncertainty into cohort annuity values.
+A prospective evaluation would freeze the model, anchor selection and comparison rules before accessing later data. Death counts and exposures would support a likelihood that accommodates zero deaths directly. Joint modelling of the sexes could constrain implausible long-run divergence. Further work should refit the shared network within each coefficient profile, compare spatial schemes during training and propagate trend and parameter uncertainty into cohort annuity values. Historical error bands were sensitive to the calibration period (Section~\ref{sec:bands}).
 
 \subsection*{AI-Assisted Research Disclosure}
 
