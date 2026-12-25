@@ -59,6 +59,8 @@ jobs:
       - name: Verify summary CSV reproducibility
         run: |
           python3 scripts/summarise_results.py
+          python3 scripts/review_checks.py
+          git diff --exit-code results/validation_summary.csv results/cluster_pairs.csv results/revision_pairs.csv
           git diff --exit-code results/summary_overall.csv results/summary_by_sex.csv results/paired_tests.csv results/smoothness_summary.csv
       - name: Assert all verification rows passed
         run: |
