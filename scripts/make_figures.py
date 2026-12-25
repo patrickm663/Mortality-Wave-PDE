@@ -198,7 +198,7 @@ def make_fig3() -> None:
         ax.plot(ag, [float(r["v_2016"]) for r in sub], color=TEAL, lw=1.8, ls="--", label="2016 (extrap.)")
         ax.set_title(f"Global Wave Speed — {sex} ($v_{{\\mathrm{{glob}}}}(x,t)$)")
         ax.set_xlabel("Adult age $x$ (years)")
-        ax.set_ylabel("Age postponed / yr")
+        ax.set_ylabel("Transport speed (yr / yr)")
         ax.set_xlim(40, 99)
         ax.grid(True)
         ax.legend(loc="upper right", fontsize=7.6)
@@ -216,7 +216,7 @@ def make_fig3() -> None:
         ax.plot(ag, vs, color=col, lw=1.6, ls="--", label=f"{sex} STLSQ ($R^2={r2:.2f}$)")
     ax.set_title("Symbolic STLSQ Fit to Year-2000 Wave Speed")
     ax.set_xlabel("Adult age $x$ (years)")
-    ax.set_ylabel("Age postponed / yr")
+    ax.set_ylabel("Transport speed (yr / yr)")
     ax.set_xlim(40, 99)
     ax.set_ylim(0.30, 0.72)
     ax.grid(True)
@@ -247,7 +247,7 @@ def make_fig3() -> None:
 
 
 def make_fig4() -> None:
-    """Fig 4: (a) holdout log-RMSE by model across 42 pops, (b) 42-pop profile likelihood v0_c."""
+    """Fig 4: (a) holdout log-RMSE by model across 42 pops, (b) 42-pop profile loss v0_c."""
     overall = load_csv(RES_DIR / "summary_overall.csv")
     prof = load_csv(RES_DIR / "profile_identifiability.csv")
 
@@ -292,7 +292,7 @@ def make_fig4() -> None:
         ax.text(med + he + xmax * 0.025, yp, f"{med:.3f} (e0: {float(r['mean_e0_mae']):.2f}y)",
                 va="center", ha="left", fontsize=6.9, color=NAVY)
 
-    # Panel (b): 42-population 1D profile likelihood curves for v0_c
+    # Panel (b): 42-population 1D profile loss curves for v0_c
     ax = axes[1]
     by_pop: dict[tuple[str, str], list[dict]] = {}
     for r in prof:
@@ -315,9 +315,9 @@ def make_fig4() -> None:
     ax.set_yscale("symlog", linthresh=1e-4)
     ax.set_ylim(-2e-5, 0.05)
     ax.set_xlim(0.005, 0.505)
-    ax.set_xlabel(r"Fixed adult wave speed $v_{0,c}$ (yr postponed / yr)")
+    ax.set_xlabel(r"Fixed transport speed $v_{0,c}$ (yr / yr)")
     ax.set_ylabel(r"Profile loss increase $\Delta L(v_{0,c})$")
-    ax.set_title("(b) 1D Profile-Likelihood Audit (All 42 Pops)")
+    ax.set_title("(b) Profile loss for 42 populations")
     ax.grid(True)
     p_int = mpatches.Patch(color=TEAL, alpha=0.65, label=f"Interior min ({n_int}/42)")
     p_bnd = mpatches.Patch(color=CRIMSON, alpha=0.70, label=f"Boundary min ({n_bnd}/42)")

@@ -26,10 +26,16 @@ MODELS = [
 ]
 
 
-def boot_ci_median(vals: np.ndarray, n_boot: int = 10_000, seed: int = 42) -> tuple[float, float]:
+def boot_ci_median(sub: list[dict], n_boot: int = 20_000, seed: int = 42) -> tuple[float, float]:
+    """Resample countries intact, including both sexes when pooled."""
+    countries = sorted({r["country"] for r in sub})
+    sexes = sorted({r["sex"] for r in sub})
+    values = {(r["country"], r["sex"]): float(r["log_rmse"]) for r in sub}
+    assert len(values) == len(sub) == len(countries) * len(sexes)
+    vals = np.array([[values[c, s] for s in sexes] for c in countries])
     rng = np.random.default_rng(seed)
     idx = rng.integers(0, len(vals), size=(n_boot, len(vals)))
-    meds = np.median(vals[idx], axis=1)
+    meds = np.median(vals[idx], axis=(1, 2))
     lo, hi = np.percentile(meds, [2.5, 97.5])
     return float(lo), float(hi)
 
@@ -57,7 +63,7 @@ def agg_rows(sub: list[dict], model: str) -> dict:
     a65_bias = np.array([r["a65_bias_pct"] for r in sub])
     invs = sum(r["adult_inversions"] for r in sub)
     max_inv = len(sub) * 16 * 59
-    lo, hi = boot_ci_median(rmses)
+    lo, hi = boot_ci_median(sub)
     return {
         "model": model,
         "n_pops": len(sub),
@@ -583,7 +589,7 @@ def main() -> None:
 
     overall = [agg_rows([r for r in rows if r["model"] == m], m) for m in MODELS]
     with (RES_DIR / "summary_overall.csv").open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(overall[0].keys()))
+        w = csv.DictWriter(f, fieldnames=list(overall[0].keys()), lineterminator="\n")
         w.writeheader()
         w.writerows(overall)
 
