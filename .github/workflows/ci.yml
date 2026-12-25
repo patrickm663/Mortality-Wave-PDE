@@ -61,6 +61,8 @@ jobs:
           python3 scripts/summarise_results.py
           python3 scripts/review_checks.py
           python3 scripts/cohort_intervals.py
+          python3 scripts/summarise_ude.py
+          git diff --exit-code results/ude_summary.csv results/ude_stability.csv
           python3 -c 'from scripts.summarise_fields import scores, profiles; scores(); profiles()'
           git diff --exit-code results/validation_summary.csv results/cluster_pairs.csv results/revision_pairs.csv
           git diff --exit-code results/summary_overall.csv results/summary_by_sex.csv results/paired_tests.csv results/smoothness_summary.csv
