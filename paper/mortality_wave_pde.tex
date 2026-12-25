@@ -1019,6 +1019,46 @@ Linear age and time terms recur frequently (Figure~\ref{fig:ude_terms}), but agr
 
 As numerical checks, the selection procedure recovered the three terms of a synthetic sparse polynomial. We differentiated the four Runge--Kutta stages in reverse within each shooting window and checked the result against forward automatic differentiation and five-point finite differences at three parameter vectors. The largest absolute discrepancy with finite differences was below $4\times10^{-12}$. Across $756$ forecast runs, tightening the adaptive solver tolerances changed annual log rates by at most $6.0\times10^{-6}$. The tighter solution agreed with a separate fourth-order Runge--Kutta integration using $16$ steps per year to within $5.7\times10^{-7}$.
 
+\subsection{Selecting equations by training trajectory error}
+\label{sec:trajectory}
+
+A small error in the reaction term can accumulate over successive forecast years. This suggests scoring the candidate equations by the mortality trajectories they produce. We retained all ten expressions on each elimination path and integrated each of the $100$ velocity and reaction pairs for each population and start. The score was the root mean squared log-rate error against observed mortality over five ten-year training windows. Each window began at the observed age profile for its initial year, from 1950 through 1990 at ten-year intervals. We used the training integrator with a half-year step and gave equal weight to all $5{,}000$ annual age cells.
+
+The matched rule minimised this score at the same total term count as the earlier field approximation. It could reallocate terms between velocity and reaction. The unrestricted rule minimised the score over all pairs. Ties in training RMSE favoured fewer terms and then fewer velocity terms. Both rules kept the original polynomial coefficients for each candidate and the fitted mechanistic parameters. This isolates the selection criterion from coefficient optimisation. A fourth specification retained both complete cubics. All choices used observations through 2000, although the design of this follow-up was motivated by the earlier holdout results.
+
+\begin{table}[htbp]
+\centering
+\caption{Selection by training trajectory error. Size counts parameters after absorbing the intercepts. Size, training and forecast log-RMSE and distance from the neural forecast are medians over $42$ populations. Wins and ties compare individual forecast errors with the field rule. Intervals are pointwise $95\%$ country bootstrap intervals for the paired median difference relative to that rule, with the resampling procedure of Table~\ref{tab:ude_pairs}.}
+\label{tab:trajectory}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrrrl@{}}
+\toprule
+Rule & Start & Size & Train & Forecast & Distance & Wins & Ties & Paired interval \\
+\midrule
+Field & 1 & 13.5 & 0.16754 & 0.26759 & 0.02423 & -- & -- & -- \\
+Field & 2 & 14.0 & 0.16645 & 0.27216 & 0.03508 & -- & -- & -- \\
+Field & 3 & 14.0 & 0.16626 & 0.27676 & 0.02993 & -- & -- & -- \\
+\midrule
+Matched & 1 & 13.5 & 0.16693 & 0.26635 & 0.02348 & 12 & 19 & $[0.00000,0.00000]$ \\
+Matched & 2 & 14.0 & 0.16626 & 0.27556 & 0.03358 & 8 & 19 & $[0.00000,0.00015]$ \\
+Matched & 3 & 14.0 & 0.16609 & 0.27211 & 0.02978 & 12 & 24 & $[0.00000,0.00000]$ \\
+\midrule
+Unrestricted & 1 & 16.0 & 0.16653 & 0.26902 & 0.02206 & 23 & 3 & $[-0.00164,0.00013]$ \\
+Unrestricted & 2 & 18.0 & 0.16538 & 0.27170 & 0.02547 & 21 & 2 & $[-0.00082,0.00091]$ \\
+Unrestricted & 3 & 17.5 & 0.16568 & 0.26131 & 0.02782 & 19 & 5 & $[-0.00147,0.00040]$ \\
+\midrule
+Full cubic & 1 & 23.0 & 0.16660 & 0.27039 & 0.01688 & 24 & 0 & $[-0.00207,0.00071]$ \\
+Full cubic & 2 & 23.0 & 0.16560 & 0.26877 & 0.02027 & 23 & 0 & $[-0.00123,0.00028]$ \\
+Full cubic & 3 & 23.0 & 0.16579 & 0.26834 & 0.02067 & 24 & 0 & $[-0.00193,0.00084]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both searches reduced median training error at each start (Table~\ref{tab:trajectory}). The unrestricted rule produced its largest apparent forecast gain at the third start. Yet only $19$ populations improved, five tied and $18$ deteriorated. The median paired change was zero. Every interval comparing a search rule with the field rule included zero. The complete cubics remained closest to the neural trajectories at all three starts, but the original UDE still had lower median forecast error than either search rule at each start. Within this library, minimising training trajectory error alone yielded no consistent forecast advantage.
+
+We verified the training loss of every selected pair against the original multiple-shooting implementation and reproduced all $126$ earlier joint substitutions. Across the $504$ forecasts the maximum change in annual log rates was below $2.81\times10^{-6}$ under tighter tolerances and below $5.62\times10^{-7}$ between the tighter solution and the independent Runge--Kutta check.
+
 \section{A Historical Projection to 2050}
 \label{sec:projection}
 

@@ -57,6 +57,19 @@ The [six-way comparison](results/ude_summary.csv) uses 42 populations with three
 
 The [polynomials](results/ude_paths.csv) fitted the neural residuals closely on the training grid. Joint substitution worsened median forecast error at all three starts. The [independent refits](results/ude_refits.csv) used a median of 14 parameters and trailed the five-parameter mechanistic model at every start. Only five populations retained the same sets of terms for both outputs across all starts. See the [term selection figure](plots/fig9_ude_terms.png), [stability counts](results/ude_stability.csv) and [individual scores](results/ude_scores.csv). The comparison is retrospective and specific to the polynomial library and selection rule.
 
+### Selecting symbolic equations by trajectory error
+
+For each fitted UDE we [scored all 100 pairs](results/trajectory_grid.csv) of training-derived velocity and reaction polynomials against observed log mortality in five ten-year windows ending by 2000. One search held the original total term count fixed. A second allowed every pair. Both reused each candidate's coefficients to isolate selection. The [forecast comparison](results/trajectory_summary.csv) covers 2001–2016.
+
+| Median log-RMSE | Start 1 | Start 2 | Start 3 |
+|---|---:|---:|---:|
+| Original field selection | 0.26759 | 0.27216 | 0.27676 |
+| Trajectory selection at matched size | 0.26635 | 0.27556 | 0.27211 |
+| Unrestricted trajectory selection | 0.26902 | 0.27170 | 0.26131 |
+| Full cubic library | 0.27039 | 0.26877 | 0.26834 |
+
+Training error fell at all three starts. Every paired country bootstrap interval comparing either search with field selection included zero. The apparent gain at start 3 under unrestricted selection involved 19 improved forecasts, 18 worse forecasts and five ties. The [individual forecasts](results/trajectory_scores.csv) identify each equation pair by start, sex, country, seed and term counts. Join those identifiers to the corresponding velocity and reaction rows of [the polynomial paths](results/ude_paths.csv) to recover the coefficients. The design is retrospective.
+
 ### Temporary cohort annuity bands
 
 The [coverage backtest](results/cohort_coverage.csv) uses the most recent fully observed 15-year cohort at each eligible origin. For each country the score is the larger absolute log error across sexes. A pair is covered only when both realised values fall within their respective bands. The pooled PDE’s 90% target covered 21 of 21 pairs at the 1995 origin and 13 of 21 at the 2000 origin. The band width fell from 16.45% to 3.26% of the forecast. The two evaluations overlap and do not establish future coverage. [Individual intervals](results/cohort_bands.csv) are available for six forecasting rules.
@@ -221,6 +234,7 @@ julia --project=. scripts/export_pooled_fits.jl
 julia --project=. scripts/conditional_fields.jl
 julia -t4 --project=. scripts/export_ude_fits.jl
 julia -t4 --project=. scripts/symbolic_ude.jl
+julia -t4 --project=. scripts/trajectory_ude.jl
 
 # 3. Summarise metrics, build figures, and compile the preprint
 python3 scripts/summarise_results.py
@@ -228,6 +242,7 @@ python3 scripts/review_checks.py
 python3 scripts/cohort_intervals.py
 python3 scripts/summarise_fields.py
 python3 scripts/summarise_ude.py
+python3 scripts/summarise_trajectory.py
 python3 scripts/plot_ude.py
 python3 scripts/spatial_check.py
 python3 scripts/make_figures.py
