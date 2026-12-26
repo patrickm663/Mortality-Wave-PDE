@@ -1,12 +1,13 @@
-# TODO — v2 Improvements
+# Research roadmap
 
-The December 2026 review identified the following improvements to the v1 working paper. The [README](README.md#known-limitations--v2-roadmap) tracks the experiments on transport, drift, symbolic velocity and annuity uncertainty, along with the remaining research questions.
+[Part I](papers/part1_forecasting.pdf) covers forecasting. Its [supplement](papers/part1_supplement.pdf) contains the detailed sensitivity analyses and exploratory actuarial work. [Part II](papers/part2_equations.pdf) covers equation discovery. Section and table numbers in the December 2026 review notes refer to the original combined manuscript.
 
-## Next priority — symbolic recovery beyond polynomials
+## Next priority — recovery of the neural corrections
 
-Can a small set of age functions reproduce the population-specific UDE forecasts more reliably than the cubic library? The main comparison should hold the parameter count fixed so that any gain can be attributed to the choice of functions.
+Keep the fitted UDE fixed. Compare candidate expressions directly with its velocity and reaction outputs, then substitute them separately and jointly and measure the change in the integrated paths. Evaluate accuracy against observed mortality separately.
 
-### Evidence so far
+- [x] Compare [symbolic search](experiments/ude_recovery/README.md) and sparse cubics across 126 fits. The [recovery results](results/ude_recovery_summary.csv) show larger path departures for reaction substitution.
+- [ ] Test a common set of basis functions for the two outputs, mirroring the network's shared hidden layer.
 
 - [x] **Replace both UDE corrections.** [Joint substitution and direct refitting](results/ude_summary.csv) each raised median forecast log-RMSE relative to the neural UDE at all three starts. Only 5 of 42 populations retained the same [sets of terms](results/ude_stability.csv) for both corrections across starts.
 - [x] **Select equations by training trajectory error.** [Scoring 12,600 candidate pairs](results/trajectory_grid.csv) reduced training error under both matched and unrestricted searches. Every [paired country bootstrap interval](results/trajectory_summary.csv) comparing either search with the original field selection included zero. At the third start, unrestricted selection improved 19 forecasts, worsened 18 and tied five.
@@ -51,3 +52,7 @@ Roughness is now reported in the paper (Section 6.3, Table 7, Figures 3–4) and
 - [x] **Remaining overfull lines in the manuscript.** Done: a preamble `\emergencystretch` and ragged-right, slightly wider taxonomy-table columns leave zero overfull lines (underfull warnings fell from 62 to 10).
 - [x] **Generated-results guard.** Done: the `reproduce-results` CI job downloads the HMD tables, checks `data/hmd_cohort_summary.csv` is unchanged, and re-fits 9 of the 13 models (`scripts/check_reproducibility.jl`), comparing every per-population metric with the committed results. The slow models (`Wave-PDE-UDE`, `BlackBox-MLP`, the Richman adaptations) are still checked only by rerunning the full benchmark scripts.
 - [x] **Optimiser variability of the pooled fit.** Done (December 2026): `scripts/run_multistart_global.jl` refits `Wave-PDE-Global` from 20 seeds per sex (Section 6.6). Both sexes vary at the population level (the female fit more than the male), the published seeds are typical, and the conclusions against `Li-Lee` hold for every seed; the published median (0.2513) is on the favourable side of the seed range (0.2500–0.2642). Training loss does not predict holdout accuracy. Decided (December 2026): keep the published-seed fit as the main `Wave-PDE-Global` result and report the less seed-dependent ensemble as a robustness check.
+
+## Proposed Part III — Actuarial valuation and longevity risk
+
+The historical annuity bands and 2050 scenario in the Part I supplement provide a starting point. A separate paper would need to assess calibration across more forecast origins and propagate uncertainty in mortality trends and fitted parameters into cohort valuations. The current country ranges describe differences between populations and cannot serve as prediction intervals.

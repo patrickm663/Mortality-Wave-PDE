@@ -93,29 +93,33 @@ jobs:
           import re
           from pathlib import Path
           bad_utf8 = ("\u2014", "\u2013", "\u201c", "\u201d", "\u2018", "\u2019")
-          lines = Path("paper/mortality_wave_pde.tex").read_text(encoding="utf-8").splitlines()
           errors = []
-          for i, line in enumerate(lines, 1):
-              if line.lstrip().startswith("%"):
-                  continue
-              code = re.sub(r"(?<!\\)%.*", "", line)
-              for ch in bad_utf8:
-                  if ch in code:
-                      errors.append(f"Line {i}: raw UTF-8 punctuation {ch!r}")
-              if re.search(r"\*\*[^*\n]+\*\*", code):
-                  errors.append(f"Line {i}: stray Markdown bold")
+          for source in Path("papers").glob("*.tex"):
+              lines = source.read_text(encoding="utf-8").splitlines()
+              for i, line in enumerate(lines, 1):
+                  if line.lstrip().startswith("%"):
+                      continue
+                  code = re.sub(r"(?<!\\)%.*", "", line)
+                  for ch in bad_utf8:
+                      if ch in code:
+                          errors.append(f"{source}:{i}: raw UTF-8 punctuation {ch!r}")
+                  if re.search(r"\*\*[^*\n]+\*\*", code):
+                      errors.append(f"{source}:{i}: stray Markdown bold")
           assert not errors, "\n".join(errors)
           print("LaTeX hygiene check OK")
           EOF
       - uses: actions/cache@v6
         with:
           path: ~/.cache/Tectonic
-          key: tectonic-${{ runner.os }}-${{ hashFiles('paper/mortality_wave_pde.tex') }}
+          key: tectonic-${{ runner.os }}-${{ hashFiles('papers/*.tex') }}
           restore-keys: |
             tectonic-${{ runner.os }}-
-      - name: Install tectonic and compile preprint
+      - name: Install tectonic and compile preprints
         run: |
           curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net | sh
           sudo mv tectonic /usr/local/bin/
-          (cd paper && tectonic mortality_wave_pde.tex)
-          test -s paper/mortality_wave_pde.pdf
+          cd papers
+          for source in part1_forecasting.tex part1_supplement.tex part2_equations.tex; do
+            tectonic "$source"
+            test -s "${source%.tex}.pdf"
+          done

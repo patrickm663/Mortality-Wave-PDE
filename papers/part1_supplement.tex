@@ -1,0 +1,522 @@
+\documentclass[11pt,letterpaper]{article}
+
+% ==============================================================================
+% Self-Contained arXiv Preprint Style (Zero External .sty Dependencies)
+% ==============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=0.92in, headheight=14pt]{geometry}
+\usepackage{mathpazo}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{microtype}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[labelfont=bf, font=small, skip=5pt]{caption}
+\usepackage[numbers, sort&compress]{natbib}
+\usepackage{hyperref}
+
+\definecolor{arxivnavy}{HTML}{1D3557}
+\definecolor{arxivslate}{HTML}{457B9D}
+\definecolor{arxivteal}{HTML}{2A9D8F}
+\definecolor{arxivred}{HTML}{C1121F}
+\definecolor{arxivgray}{HTML}{6C757D}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=arxivnavy,
+    citecolor=arxivslate,
+    urlcolor=arxivnavy,
+    pdftitle={Supplement to A Travelling-Wave PDE for Human Mortality Forecasting},
+    pdfauthor={Patrick Moehrke}
+}
+
+\linespread{1.08}
+\setlength{\parskip}{4.5pt}
+\setlength{\parindent}{0pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{arxivgray}\textsc{Supplementary Analyses}}
+\fancyhead[R]{\small\color{arxivgray}\textsc{A Preprint}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{%
+    \fancyhf{}
+    \fancyfoot[C]{\small\thepage}
+    \renewcommand{\headrulewidth}{0pt}
+}
+
+\titleformat{\section}{\large\bfseries\color{arxivnavy}}{\thesection}{0.75em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{arxivnavy}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{13pt}{5pt}
+\titlespacing*{\subsection}{0pt}{9.5pt}{3.5pt}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\softplus}{\operatorname{softplus}}
+\newcommand{\sigmoid}{\operatorname{sigmoid}}
+\newcommand{\NN}{\mathcal{N}}
+
+% Let TeX loosen spacing on lines that would otherwise overflow (dense \texttt model names)
+\setlength{\emergencystretch}{2.5em}
+
+\begin{document}
+\thispagestyle{plain}
+
+% ==============================================================================
+% arXiv-Style Rule-Framed Title Block
+% ==============================================================================
+\begin{center}
+    {\color{arxivnavy}\rule{\linewidth}{2.0pt}}\\[9pt]
+    {\LARGE\bfseries Supplement to A Travelling-Wave PDE for Human Mortality Forecasting\par}
+    \vspace{5pt}
+    {\normalsize\itshape\color{arxivslate} Travelling-Wave Mortality Models, Part I (Supplement)}\\[5pt]
+    {\small\color{arxivgray}\textsc{A Preprint}}
+    \\[4pt]
+    {\color{arxivnavy}\rule{\linewidth}{0.75pt}}\\[10pt]
+    {\large\textbf{Patrick Moehrke}}\\[2pt]
+    {\small Independent Actuarial Researcher}\\
+    {\small\texttt{contact@patrickmoehrke.com}}\\[5pt]
+    {\small\color{arxivgray}\today}
+\end{center}
+
+\vspace{2pt}
+
+% ==============================================================================
+% Abstract & Keywords
+% ==============================================================================
+\begin{quote}
+\small
+\emergencystretch=3em
+\textbf{Abstract.}\quad
+These analyses accompany Part I. The benchmark uses 42 sex--country populations, with fitting over 1950--2000 and retrospective evaluation over 2001--2016. We report additional comparisons, examine numerical and modelling choices, and explore the sensitivity of annuity estimates and long-horizon projections.
+
+\textbf{Keywords:} Mortality forecasting $\cdot$ Sensitivity analysis $\cdot$ Cohort annuities
+
+\end{quote}
+
+\vspace{2pt}
+{\color{arxivgray!40}\rule{\linewidth}{0.5pt}}
+
+\section{Additional benchmark comparisons}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Conceptual comparison of actuarial mortality-modelling paradigms. Note that our empirical evaluation implements lean, gradient-verified controlled adaptations (\texttt{MP-EmbedNet}, \texttt{LG-AutoRegNet}) of the neural architectures on a uniform $21$-country HMD cohort rather than reproducing the original authors' full $38$-country Keras ensembles.}
+\label{tab:taxonomy}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.85cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{1.85cm}>{\raggedright\arraybackslash}p{2.5cm}@{}}
+\toprule
+Paradigm & Structural Mechanism & Multi-Pop.\ Sharing & Extrapolation Law & Approx.\ $p$/pop & Interpretability \\
+\midrule
+Lee--Carter~\cite{leecarter1992} & Rank-1 SVD on $\ln m_{x,t}$ & None (single pop.) & Linear RWD on $\kappa_t$ & $\sim 202$ & Fixed $a_x, b_x$ loadings \\
+Li--Lee~\cite{lilee2005} & Common + residual SVD & Global $B_x K_t$ & RWD + residual AR(1) & $\sim 212$ & Common trend + gap \\
+Richman \& W\"uthrich~\cite{richman2021deep} (\texttt{DEEP6}) & Feed-forward net + skip & Entity embeddings & Continuous year input & High (pooled) & Embedding geometry \\
+Perla et al.~\cite{perla2021ts} (CNN/RNN) & Shallow sliding window & Shared kernel weights & Autoregressive rollout & Moderate & Generalised Lee--Carter \\
+Perla et al.~\cite{perla2024localglm} (\texttt{LocalGLMnet}) & Locally connected GLM & Hierarchical / clusters & Varying-coeff.\ trend & Regularised & Local additive $\beta(x,t)$ \\
+\textbf{This paper} (\texttt{Wave-PDE-Global}) & 1D ADR PDE (transport + sink) & Shared $(v_{\mathrm{glob}}, r_{\mathrm{glob}})$ & Continuous ODE integration & $\mathbf{5.0}$ & Fitted $v(x,t)$, $\alpha_c$, SINDy \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Paired hypothesis tests comparing \texttt{Wave-PDE-Global} against all twelve other models across $N = 42$ populations (log-RMSE). Negative differences favour \texttt{Wave-PDE-Global}. Holm--Bonferroni adjustments span all twelve comparisons.}
+\label{tab:paired}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Comparison (\texttt{Wave-PDE-Global} minus baseline) & Med.\ Diff. & Mean Diff. & Wins & $p_{\mathrm{Wilcoxon}}$ (Holm) & $p_{\mathrm{Sign}}$ (Holm) \\
+\midrule
+vs.\ \texttt{Naive-Last}       & $-0.1133$ & $-0.1149$ & 41/42 & $\mathbf{2.73 \times 10^{-11}}$ & $\mathbf{2.35 \times 10^{-10}}$ \\
+vs.\ \texttt{BlackBox-MLP}     & $-0.1293$ & $-0.1267$ & 40/42 & $\mathbf{2.73 \times 10^{-11}}$ & $\mathbf{4.11 \times 10^{-9}}$ \\
+vs.\ \texttt{MP-EmbedNet}      & $-0.0818$ & $-0.0865$ & 40/42 & $\mathbf{6.37 \times 10^{-11}}$ & $\mathbf{4.11 \times 10^{-9}}$ \\
+vs.\ \texttt{LG-AutoRegNet}    & $-0.0268$ & $-0.0377$ & 33/42 & $\mathbf{3.64 \times 10^{-6}}$ & $\mathbf{1.09 \times 10^{-3}}$ \\
+vs.\ \texttt{LC-Full}          & $-0.0381$ & $-0.0436$ & 34/42 & $\mathbf{4.06 \times 10^{-5}}$ & $\mathbf{4.13 \times 10^{-4}}$ \\
+vs.\ \texttt{LC-Full-JO}       & $-0.0392$ & $-0.0520$ & 41/42 & $\mathbf{1.02 \times 10^{-10}}$ & $\mathbf{2.35 \times 10^{-10}}$ \\
+vs.\ \texttt{LC-Recent}        & $-0.0304$ & $-0.0508$ & 34/42 & $\mathbf{1.35 \times 10^{-4}}$ & $\mathbf{4.13 \times 10^{-4}}$ \\
+vs.\ \texttt{LC-Recent-JO}     & $-0.0451$ & $-0.0625$ & 40/42 & $\mathbf{1.85 \times 10^{-7}}$ & $\mathbf{4.11 \times 10^{-9}}$ \\
+vs.\ \texttt{Li-Lee}           & $-0.0118$ & $-0.0144$ & 25/42 & $0.2270$ & $0.8399$ \\
+vs.\ \texttt{Li-Lee-JO}        & $-0.0278$ & $-0.0273$ & 35/42 & $\mathbf{9.06 \times 10^{-6}}$ & $\mathbf{1.06 \times 10^{-4}}$ \\
+vs.\ \texttt{Wave-PDE-UDE}     & $-0.0023$ & $-0.0033$ & 22/42 & $1.0000$ & $1.0000$ \\
+vs.\ \texttt{Wave-PDE-Const}   & $+0.0021$ & $+0.0018$ & 19/42 & $1.0000$ & $1.0000$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Age-Band and Sex-Stratified Decomposition}
+
+Table~\ref{tab:agebands} shows where each paradigm does best across the lifespan. At ages $0$--$19$, coherent \texttt{Li-Lee} edges all alternatives ($0.5794$ log-RMSE versus $0.6005$--$0.6084$ for PDEs and $0.6790$ for \texttt{LG-AutoRegNet}). Across the core adult annuity and pension ages \textbf{$40$--$64$} and \textbf{$65$--$84$}, \texttt{Wave-PDE-Global} has the lowest errors: $0.1285$ and $0.1163$ log-RMSE, respectively (and $0.38$ raw-rate MSE at ages $65$--$84$, equal to \texttt{MP-EmbedNet}). At extreme old ages (\textbf{$85$--$99$}), \texttt{Wave-PDE-Const} leads on both log-RMSE ($0.1106$) and raw-rate MSE ($11.77$), compared with $66.32$ for \texttt{MP-EmbedNet} and $469.54$ for \texttt{LC-Full}. The jump-off variants ($20.2$--$20.5$) show that most of \texttt{LC-Full}'s old-age error comes from its fitted starting curve rather than its loadings.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Holdout accuracy across five age bands ($2001$--$2016$, all $42$ populations). Entries report log-RMSE, with Richman--W\"uthrich $10^4 \times \mathrm{MSE}(m_{x,t})$ in parentheses for adult and old-age bands.}
+\label{tab:agebands}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & Ages 0--19 & Ages 20--39 & Ages 40--64 & Ages 65--84 & Ages 85--99 \\
+ & ($n=13{,}440$) & ($n=13{,}440$) & ($n=16{,}800$) & ($n=13{,}440$) & ($n=10{,}080$) \\
+\midrule
+\texttt{Naive-Last}      & 0.7946 & 0.3980 & 0.2513 (0.02) & 0.2505 (1.38) & 0.1470 (16.74) \\
+\texttt{LC-Full}         & 0.6225 & 0.3549 & 0.2402 (0.04) & 0.2437 (1.56) & 0.1762 (469.54) \\
+\texttt{LC-Full-JO}     & 0.7261 & 0.3395 & 0.1960 (0.01) & 0.1640 (0.72) & 0.1262 (20.47) \\
+\texttt{LC-Recent}       & 0.6721 & 0.4006 & 0.2249 (0.03) & 0.1642 (0.59) & 0.1345 (21.41) \\
+\texttt{LC-Recent-JO}   & 0.7612 & 0.3662 & 0.1996 (0.01) & 0.1382 (0.48) & 0.1315 (20.23) \\
+\texttt{Li-Lee}          & $\mathbf{0.5794}$ & 0.3084 & 0.1910 (0.02) & 0.2132 (0.91) & 0.1277 (14.72) \\
+\texttt{Li-Lee-JO}      & 0.6594 & 0.3129 & 0.1724 (0.01) & 0.1584 (0.55) & 0.1256 (20.37) \\
+\texttt{BlackBox-MLP}    & 0.7556 & 0.4517 & 0.2361 (0.03) & 0.2689 (1.40) & 0.1285 (14.43) \\
+\texttt{MP-EmbedNet}     & 0.7385 & 0.3120 & 0.1803 (0.01) & 0.1419 ($\mathbf{0.38}$) & 0.3182 (66.32) \\
+\texttt{LG-AutoRegNet}   & 0.6790 & 0.2905 & 0.1537 (0.01) & 0.2370 (1.65) & 0.1574 (15.52) \\
+\texttt{Wave-PDE-Const}  & 0.6005 & $\mathbf{0.2890}$ & 0.1436 (0.01) & 0.1480 (0.58) & $\mathbf{0.1106}$ ($\mathbf{11.77}$) \\
+\texttt{Wave-PDE-UDE}    & 0.6077 & 0.2992 & 0.1498 (0.02) & 0.1326 (0.73) & 0.1487 (19.63) \\
+\texttt{Wave-PDE-Global} & 0.6084 & 0.2987 & $\mathbf{0.1285}$ ($\mathbf{0.00}$) & $\mathbf{0.1163}$ ($\mathbf{0.38}$) & 0.1611 (17.48) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:sex} stratifies accuracy by sex. On \textbf{Male} populations ($n=21$), where late-twentieth-century transition from smoking stagnation to cardiovascular postponement disrupted stationary SVD trends, \texttt{Wave-PDE-Global} reduces $e_0$ MAE to $0.71$\,years ($a_{65}$ MAPE $2.76\%$), outperforming \texttt{MP-EmbedNet} ($1.02$\,years / $2.81\%$), \texttt{LG-AutoRegNet} ($1.63$\,years / $7.63\%$), \texttt{Li-Lee} ($1.80$\,years / $6.79\%$), and \texttt{LC-Full} ($2.15$\,years / $8.02\%$). On \textbf{Female} populations ($n=21$), where mortality improved more steadily, the jump-off-anchored \texttt{Li-Lee-JO} achieves the lowest $e_0$ MAE ($0.42$\,years) and $a_{65}$ error ($1.46\%$), ahead of \texttt{Wave-PDE-Const} ($0.48$\,years, $1.89\%$), while \texttt{Li-Lee} edges PDEs slightly on median log-RMSE ($0.2537$ versus $0.2626$--$0.2693$).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Sex-stratified holdout summary ($n = 21$ countries per sex, $2001$--$2016$, ages $0$--$99$).}
+\label{tab:sex}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Model & \multicolumn{3}{c}{Female ($n = 21$ countries)} & \multicolumn{3}{c}{Male ($n = 21$ countries)} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+ & Med.\ log-RMSE & $e_0$ MAE (Bias) & $a_{65}$ MAPE (Bias) & Med.\ log-RMSE & $e_0$ MAE (Bias) & $a_{65}$ MAPE (Bias) \\
+\midrule
+\texttt{Naive-Last}      & 0.3744 & 1.66 ($-1.66$) & 4.66\% ($-4.64\%$) & 0.3680 & 2.32 ($-2.32$) & 7.16\% ($-7.16\%$) \\
+\texttt{LC-Full}         & 0.3065 & 0.87 ($-0.60$) & 3.27\% ($-2.51\%$) & 0.3136 & 2.15 ($-2.14$) & 8.02\% ($-8.02\%$) \\
+\texttt{LC-Full-JO}     & 0.3124 & 0.48 ($-0.32$) & 1.68\% ($-1.33\%$) & 0.2919 & 1.41 ($-1.38$) & 4.95\% ($-4.90\%$) \\
+\texttt{LC-Recent}       & 0.3055 & 0.85 ($-0.56$) & 2.72\% ($-1.94\%$) & 0.2900 & 1.23 ($-1.18$) & 3.99\% ($-3.91\%$) \\
+\texttt{LC-Recent-JO}   & 0.3235 & 0.65 ($-0.42$) & 2.08\% ($-1.41\%$) & 0.3216 & 0.96 ($-0.93$) & 3.22\% ($-3.13\%$) \\
+\texttt{Li-Lee}          & $\mathbf{0.2537}$ & 0.79 ($-0.39$) & 2.65\% ($-1.77\%$) & 0.2718 & 1.80 ($-1.72$) & 6.79\% ($-6.63\%$) \\
+\texttt{Li-Lee-JO}      & 0.2859 & $\mathbf{0.42}$ ($-0.26$) & $\mathbf{1.46}$\% ($-1.21\%$) & 0.2907 & 1.29 ($-1.25$) & 4.74\% ($-4.69\%$) \\
+\texttt{BlackBox-MLP}    & 0.3880 & 1.30 ($-1.27$) & 4.46\% ($-4.42\%$) & 0.4072 & 2.20 ($-2.20$) & 7.77\% ($-7.76\%$) \\
+\texttt{MP-EmbedNet}     & 0.3002 & 0.91 ($+0.39$) & 2.75\% ($+0.95\%$) & 0.3403 & 1.02 ($-0.82$) & 2.81\% ($-1.90\%$) \\
+\texttt{LG-AutoRegNet}   & 0.2916 & 0.83 ($-0.82$) & 3.82\% ($-3.80\%$) & 0.2644 & 1.63 ($-1.63$) & 7.63\% ($-7.63\%$) \\
+\texttt{Wave-PDE-Const}  & 0.2626 & 0.48 ($-0.19$) & 1.89\% ($-1.37\%$) & 0.2504 & 1.08 ($-1.01$) & 4.19\% ($-4.07\%$) \\
+\texttt{Wave-PDE-UDE}    & 0.2693 & 0.54 ($-0.12$) & 1.90\% ($-0.70\%$) & $\mathbf{0.2426}$ & 0.81 ($-0.38$) & 2.94\% ($-1.87\%$) \\
+\texttt{Wave-PDE-Global} & 0.2650 & 0.64 ($+0.22$) & 2.05\% ($+0.54\%$) & 0.2435 & $\mathbf{0.71}$ ($-0.50$) & $\mathbf{2.76}$\% ($-1.92\%$) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Forecast Age Profiles and Smoothness}
+\label{sec:smoothness}
+
+Cellwise accuracy metrics average over ages and years and say little about the shape of each forecast curve, yet pricing and reserving need age profiles that are smooth as well as accurate. We therefore measure roughness as the mean squared second difference of the forecast log-rate surface along age, $R = \overline{(\Delta_x^2 \hat{u}_{x,t})^2}$, over ages $2$--$99$ so that the genuine drop between ages $0$ and $1$ is not counted as roughness. We report it separately for ages $2$--$39$ and $40$--$99$, and at the first ($h = 1$) and last ($h = 16$) forecast years. Table~\ref{tab:smoothness} gives each model's median ratio to the roughness of the observed holdout surface of the same population. Because observed rates carry finite-exposure sampling noise, a ratio below $100\%$ means that a forecast is smoother than the raw data, not that it is more accurate: Figure~\ref{fig:smoothness}(b) shows that the smoothest forecasts include some of the least accurate.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Forecast roughness relative to the observed holdout surface (median over $N = 42$ populations, $2001$--$2016$). Roughness is the mean squared second age-difference of $\hat{u}_{x,t} = \ln \hat{m}_{x,t}$ over the stated ages; the horizon columns use ages $2$--$99$ at $h = 1$ ($2001$) and $h = 16$ ($2016$). Observed rates include sampling noise, so values below $100\%$ indicate smoother-than-data forecasts rather than better ones. Median log-RMSE from the main results of Part I is repeated for reference.}
+\label{tab:smoothness}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & Ages 2--39 & Ages 40--99 & $h = 1$ & $h = 16$ & Med.\ log-RMSE \\
+ & (\% obs.) & (\% obs.) & (\% obs.) & (\% obs.) & \\
+\midrule
+\texttt{Wave-PDE-Global}     &    2.2 &    0.7 &   28.3 &    0.3 & 0.2513 \\
+\texttt{Wave-PDE-UDE}        &    2.2 &    1.4 &   30.7 &    0.3 & 0.2589 \\
+\texttt{Wave-PDE-Const}      &    2.1 &    1.6 &   32.8 &    0.3 & 0.2604 \\
+\texttt{Li-Lee}              &    2.8 &   14.2 &    6.5 &    3.2 & 0.2672 \\
+\texttt{LG-AutoRegNet}       &   54.1 &   58.3 &   90.2 &   41.5 & 0.2754 \\
+\texttt{Li-Lee-JO}           &   51.8 &  108.4 &   89.1 &   51.0 & 0.2883 \\
+\texttt{LC-Full-JO}          &   65.4 &  111.2 &   92.8 &   62.6 & 0.2942 \\
+\texttt{LC-Recent}           &   22.1 &   33.4 &   18.1 &   31.5 & 0.2977 \\
+\texttt{LC-Full}             &    7.1 &   18.3 &    8.2 &   10.4 & 0.3100 \\
+\texttt{LC-Recent-JO}        &   76.3 &  122.1 &   93.3 &   84.6 & 0.3225 \\
+\texttt{MP-EmbedNet}         &    0.4 &    5.0 &    0.8 &    0.4 & 0.3389 \\
+\texttt{Naive-Last}          &   60.4 &  105.7 &   92.0 &   55.7 & 0.3686 \\
+\texttt{BlackBox-MLP}        &    0.3 & $<0.1$ &    0.4 &    0.2 & 0.3974 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At adult ages ($40$--$99$) the three PDE variants produce markedly smooth profiles, at $0.7$--$1.6\%$ of observed roughness against $14.2\%$ for \texttt{Li-Lee}, $18.3$--$33.4\%$ for the Lee--Carter fits and $5.0\%$ for \texttt{MP-EmbedNet}. Only \texttt{BlackBox-MLP} is smoother, and its two-input network is also the least accurate model, which illustrates that smoothness is useful only alongside accuracy.
+
+The smoothness of the PDE forecasts is not uniform across horizons. Every PDE forecast starts from the observed year-$2000$ curve and so inherits that year's sampling noise: at $h = 1$ the PDE profiles retain $28$--$33\%$ of observed roughness, four to five times the $6.5\%$ of \texttt{Li-Lee}, whose loadings are estimated from the whole training history. The discrete dynamics damp this noise, and by $h = 16$ the PDE profiles fall to $0.3\%$ of observed roughness, roughly ten times smoother than \texttt{Li-Lee} ($3.2\%$). \texttt{LG-AutoRegNet}, which is also anchored at $2000$ but rolls forward autoregressively without a diffusion term, keeps $90\%$ of observed roughness at $h = 1$ and still $42\%$ at $h = 16$; the jump-off variants of the factor models, which add their projected change to the raw anchor, keep $89$--$93\%$ at $h = 1$ and $51$--$85\%$ at $h = 16$. Temporal variation in the forecasts is also lower than in the data. This comparison cannot separate measurement noise from genuine period shocks.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{../plots/fig6_forecast_smoothness.png}
+\caption{\textbf{(a)} Median roughness relative to the observed holdout surface by model, for ages $2$--$39$, ages $40$--$99$, and ages $2$--$99$ at $h = 1$ and $h = 16$ (log scale; the dashed line marks the observed data). \textbf{(b)} Median holdout log-RMSE against median age roughness relative to observed.}
+\label{fig:smoothness}
+\end{figure}
+
+\section{Sensitivity of the forecasting models}
+
+\subsection{Validation-Split Tuning and Sensitivity}
+\label{sec:validation}
+
+The PDE settings in Part I (regularisation weights, gating-mask centres and widths, the global wave-speed prior and the optimiser budgets) were chosen during development with access to the $2001$--$2016$ outcomes. To assess sensitivity to those choices, we repeated selection using earlier years. Each model was fitted on $1950$--$1990$ (shooting windows starting in $1950$, $1960$, $1970$ and $1980$), forecast $1991$--$2000$ from the observed $1990$ curve, and scored by the median log-RMSE over all $42$ populations. Each setting was varied one at a time around its default, and the per-setting winners were then combined. The configuration with the lowest validation error was refitted on $1950$--$2000$ and evaluated once on the holdout. \texttt{Wave-PDE-UDE}, whose per-population fits cost about ten minutes per configuration, was not tuned.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{One-at-a-time validation search: median log-RMSE over $N = 42$ populations, fitting on $1950$--$1990$ and forecasting $1991$--$2000$ from the observed $1990$ curve. Each row changes one setting from its default; bold marks each model's best configuration; dashes mark settings a model does not have.}
+\label{tab:validation}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Configuration & \texttt{Wave-PDE-Global} & \texttt{Wave-PDE-Const} \\
+\midrule
+Default settings (Part I) & 0.1965 & 0.1932 \\
+$\lambda_{\mathrm{NN}} = 10^{-5}$ & 0.2047 & -- \\
+$\lambda_{\mathrm{NN}} = 10^{-3}$ & 0.1945 & -- \\
+$\lambda_{\mathrm{mult}} = 10^{-5}$ & 0.1945 & -- \\
+$\lambda_{\mathrm{mult}} = 10^{-3}$ & 0.1949 & -- \\
+$\lambda_{D} = 10^{-6}$ & -- & 0.1932 \\
+$\lambda_{D} = 10^{-4}$ & -- & 0.1933 \\
+Adult mask centre $25$ & 0.1931 & 0.1950 \\
+Adult mask centre $35$ & 0.1941 & 0.1932 \\
+Adult mask width $4$ & 0.1999 & $\mathbf{0.1922}$ \\
+Adult mask width $8$ & 0.1945 & 0.1952 \\
+Diffusion mask centre $3$ & 0.1981 & 0.1964 \\
+Diffusion mask centre $8$ & 0.1933 & 0.1954 \\
+Wave-speed prior offset $-1.9$ & 0.1913 & -- \\
+Wave-speed prior offset $-0.9$ & 0.2009 & -- \\
+Half the optimiser iterations & 0.1993 & -- \\
+Twice the optimiser iterations & $\mathbf{0.1910}$ & -- \\
+Combined per-setting winners & 0.1981 & 0.1934 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The search (Table~\ref{tab:validation}) shows low sensitivity. Every single-setting change moves the median validation error of \texttt{Wave-PDE-Global} by at most $4.2\%$ (range $0.1910$--$0.2047$ around the default $0.1965$), and \texttt{Wave-PDE-Const} varies even less ($0.1922$--$0.1964$). Combining the per-setting winners did not help: for \texttt{Wave-PDE-Global} it scored $0.1981$, worse than the default, so the small gains interact rather than add. The selected configurations differ from the defaults in one setting each: twice the optimiser iterations for \texttt{Wave-PDE-Global} ($0.1910$ against $0.1965$) and an adult-mask width of $4$ for \texttt{Wave-PDE-Const}.
+
+Table~\ref{tab:validated} reports the selected configurations on the holdout. The validated \texttt{Wave-PDE-Global} has a slightly higher median log-RMSE than the default ($0.2553$ against $0.2513$) but a lower mean, and it is the better model population by population: it beats the default on $28/42$ populations (median paired difference $-0.0075$, Holm-adjusted Wilcoxon $p = 0.031$), while reducing $e_0$ MAE from $0.68$ to $0.54$\,years and $a_{65}$ MAPE from $2.41\%$ to $2.04\%$. Against Li--Lee the adjusted population-level $p$-value is $0.0504$ ($25/42$ wins). The selected constant model changes little. Reselection provides a sensitivity check within the existing model family. It cannot undo the influence of the evaluation period on the original design.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Holdout performance ($2001$--$2016$, $N = 42$) of the validation-selected PDE configurations (\texttt{-Val}) against their defaults and \texttt{Li-Lee}. Paired tests form one Holm family of four comparisons (validated model against its default and against \texttt{Li-Lee}).}
+\label{tab:validated}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Model & Med.\ log-RMSE [95\% CI] & Mean log-RMSE & $e_0$ MAE (yr) & $a_{65}$ MAPE (\%) \\
+\midrule
+\texttt{Wave-PDE-Global} & 0.2513 [0.2272, 0.3391] & 0.2912 & 0.68 & 2.41 \\
+\texttt{Wave-PDE-Global-Val} & 0.2553 [0.2173, 0.3349] & 0.2861 & 0.54 & 2.04 \\
+\texttt{Wave-PDE-Const} & 0.2604 [0.2166, 0.3364] & 0.2894 & 0.78 & 3.04 \\
+\texttt{Wave-PDE-Const-Val} & 0.2606 [0.2174, 0.3358] & 0.2900 & 0.78 & 3.07 \\
+\texttt{Li-Lee} & 0.2672 [0.2428, 0.3718] & 0.3056 & 1.29 & 4.72 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Age discretisation and term removal}
+
+The time integration checks and the synthetic experiment use a common spatial operator. At an interior age, let $a=w_{\rm adult}v_c$, let $\mathcal D_x^0$ denote the centred first difference and write $\delta$ for the age spacing. The identity
+\[
+-a\mathcal D_x^-u+w_D D_c\mathcal D_{xx}u
+=-a\mathcal D_x^0u+
+  \left(w_D D_c+\frac{a\delta}{2}\right)\mathcal D_{xx}u
+\]
+holds exactly at a fixed grid spacing. Upwinding therefore introduces a second source of smoothing. At $\delta=1$, the median of $a\delta/2$ across pooled fits and ages $40$--$99$ is $0.194$ in $2000$ and $0.201$ in $2016$, compared with a median fitted $D_c$ of $0.239$ in squared age years per calendar year. These coefficients alone cannot tell us how much each term contributes to forecast accuracy.
+
+We examined the sensitivity to the age grid using the published constant-model coefficients, which can be evaluated at any age. We linearly interpolated the initial log rates, kept the boundary slopes one-sided and evaluated each forecast at integer ages. We used RK4 with $32/\delta^2$ steps per year. Doubling the number of steps from $16/\delta^2$ to $32/\delta^2$ per year changed annual log rates by at most $3.4\times10^{-7}$. The annual upwind grid reproduced each published log-RMSE within $3.5\times10^{-6}$ using rounded coefficients.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Fixed-coefficient spatial sensitivity of \texttt{Wave-PDE-Const}, 2001--2016. Roughness is the median ratio to observed adult roughness, measured on the common annual age grid.}
+\label{tab:grid}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Median log-RMSE} & \multicolumn{2}{c}{Adult roughness (\%)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Age spacing & Upwind & Centred & Upwind & Centred \\
+\midrule
+1 year & 0.26037 & 0.26035 & 1.65 & 2.63 \\
+6 months & 0.26130 & 0.26131 & 0.96 & 1.19 \\
+3 months & 0.26156 & 0.26156 & 0.92 & 1.02 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The median error is relatively insensitive to the stencil at each spacing (Table~\ref{tab:grid}). Roughness is more sensitive on the annual grid. Refinement also changes how the observed initial curve is represented. This calculation tests the forecast operator at fixed coefficients and gives no assurance that the estimated velocities would remain unchanged under refitting.
+
+We next refitted the pooled model twice on the annual grid, setting either $w_D$ or $w_{\rm adult}$ identically to zero throughout fitting and prediction. All other settings and initial seeds were held fixed. The first restriction removes explicit diffusion while retaining upwind smoothing. The second removes both transport and its associated numerical diffusion.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Pooled refits on 1950--2000, evaluated on 2001--2016. Roughness is relative to observed adult rates on the log scale. Inversions count adult adjacent-age decreases.}
+\label{tab:terms}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Specification & Med.\ log-RMSE & $e_0$ MAE & $a_{65}$ MAPE & Roughness & Inversions\\
+\midrule
+Full model & 0.2513 & 0.676 & 2.41\% & 0.69\% & 24\\
+No explicit diffusion & 0.2768 & 0.673 & 2.36\% & 2.41\% & 95\\
+No transport & 0.2563 & 0.777 & 3.03\% & 2.66\% & 198\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Removing explicit diffusion raised median log-RMSE and increased the number of inversions, yet both period actuarial errors fell slightly (Table~\ref{tab:terms}). Removing transport raised both actuarial errors. The paired median log-RMSE difference between the full and diffusion-free refits is $-0.0193$ ($95\%$ country bootstrap interval $[-0.0295,-0.0112]$). Against the transport-free refit the difference is $+0.0044$ ($[-0.0034,0.0098]$), despite the lower overall median of the full model. The results suggest that smoothness, cellwise accuracy and actuarial performance respond differently to the model terms. In particular, explicit diffusion alone cannot explain the annuity results.
+
+\subsection{Hump-Preserving Gating Masks}
+\label{sec:masks}
+
+To test whether the gating masks cause the male hump bias of Part I, we compared five alternative masks with the default for \texttt{Wave-PDE-Global} and \texttt{Wave-PDE-Const}: moving the adult advection mask's centre above the hump (to $38$ or $35$, width $3$), putting a Gaussian dip centred at age $25$ (width $7$) into the diffusion mask, or both. Each model's variant was selected on the validation split by the mean of its median log-RMSE and median absolute hump error, each relative to the default (the observed validation hump uses a trailing $1998$--$2000$ average, so no holdout year is used), and then evaluated once on the holdout. With the default masks, all $84$ test rows reproduce the benchmark and Part I exactly.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Gating-mask variants: validation score (lower is better; bold marks the selected variant) and holdout median log-RMSE, median absolute hump error and median male hump error at $h = 16$. Adult mask given as centre/width.}
+\label{tab:masks}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+ & \multicolumn{4}{c}{\texttt{Wave-PDE-Global}} & \multicolumn{4}{c}{\texttt{Wave-PDE-Const}} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+Masks & Val.\ score & log-RMSE & $|$Hump err.$|$ & Male err. & Val.\ score & log-RMSE & $|$Hump err.$|$ & Male err. \\
+\midrule
+Default (adult $30/6$, full diffusion) & 1.000 & 0.2513 & 0.177 & $-0.169$ & 1.000 & 0.2604 & 0.186 & $-0.168$ \\
+Adult mask $38/3$ & 1.160 & 0.2588 & 0.206 & $-0.206$ & 1.023 & 0.2605 & 0.248 & $-0.219$ \\
+Diffusion dip $90\%$ & 0.989 & 0.2542 & 0.170 & $-0.141$ & 0.918 & 0.2607 & 0.155 & $-0.152$ \\
+Adult $38/3$ + dip $90\%$ & 1.168 & 0.2587 & 0.189 & $-0.183$ & 0.970 & 0.2610 & 0.218 & $-0.186$ \\
+Adult $38/3$ + dip $50\%$ & 1.180 & 0.2539 & 0.217 & $-0.217$ & 1.009 & 0.2607 & 0.232 & $-0.200$ \\
+Adult $35/3$ + dip $90\%$ & $\mathbf{0.975}$ & 0.2626 & 0.177 & $-0.136$ & $\mathbf{0.896}$ & 0.2611 & 0.157 & $-0.107$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:masks} shows that the masks explain only part of the bias. Validation selected the adult-$35/3$ mask with a $90\%$ diffusion dip for both models. On the holdout it removes \texttt{Wave-PDE-Global}'s one-year drift of the hump peak, consistent with a contribution from the masks, and it reduces the median male hump error from $-0.169$ to $-0.136$ (\texttt{Wave-PDE-Const}: $-0.168$ to $-0.107$). However, neither model's absolute hump error improves significantly (Holm-adjusted $p = 0.63$ and $0.11$), \texttt{Wave-PDE-Const}'s log-RMSE worsens slightly but consistently (median paired difference $+0.0016$, $p = 5.5 \times 10^{-6}$), and moving the adult mask alone makes the male hump error larger, not smaller. We retain the default masks. An age-uniform drift shifts the fitted adult line and the young-adult observations by the same amount, so it cancels directly from the hump statistic. The contribution of age-dependent reaction remains unresolved.
+
+\section{Actuarial extensions}
+
+Let $T$ denote the last year of the training sample and $m_{x,t}$ the central mortality rate at age $x$ in year $t$. Consider a person aged $65$ at the start of $T+1$. The value of a temporary annuity with up to $15$ annual payments in arrears is
+\[
+A_{65,15}(T)=\sum_{k=1}^{15}(1.03)^{-k}
+\exp\left[-\sum_{j=0}^{k-1}m_{65+j,T+1+j}\right].
+\]
+The observed value follows the same cohort diagonal using realised rates. It requires no old-age tail extrapolation. It is a population-based reference value for a unit contract.
+
+\subsection{How well do historical annuity errors predict subsequent uncertainty?}
+\label{sec:bands}
+
+The bootstrap intervals in Part I quantify uncertainty about comparisons across the observed countries. A different question arises when an actuary wants a range of possible future cohort values for one country. With the five existing origins, we can test a simple historical error rule twice. At $T=1995$ and $2000$ we use forecasts made at $T-15$, the most recent origin whose full $15$-payment outcome is observable by $T$. For each country $c$, take the larger absolute log error across the two sexes,
+\[
+s_c=\max_g\left|\log\{\widehat A_{c,g}(T-15)/A_{c,g}(T-15)\}\right|.
+\]
+For a target coverage $p$, let $q$ be the score at ascending rank $\lceil 22p\rceil$ among the $21$ countries. For each sex the band at $T$ is $\widehat A_{c,g}(T)[\exp(-q),\exp(q)]$. A country counts as covered only if both realised values fall inside. This rule uses the country as the unit and scales the width with the forecast. The repeated countries and changing historical conditions preclude a distribution-free coverage guarantee.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Historical error bands for temporary cohort annuities. Width is the full interval length as a percentage of the point forecast. Coverage counts countries out of 21.}
+\label{tab:bands}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{1995 origin} & \multicolumn{2}{c}{2000 origin}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Model & Target & Width & Covered & Width & Covered\\
+\midrule
+Pooled PDE & 80\% & 13.04\% & 21 & 3.09\% & 13\\
+Li--Lee & 80\% & 10.51\% & 16 & 11.72\% & 18\\
+Pooled PDE & 90\% & 16.45\% & 21 & 3.26\% & 13\\
+Li--Lee & 90\% & 13.32\% & 19 & 14.10\% & 20\\
+Pooled PDE (WH) & 90\% & 16.22\% & 21 & 3.26\% & 13\\
+Li--Lee-JO (WH) & 90\% & 7.04\% & 15 & 7.33\% & 19\\
+Adult shift & 90\% & 8.64\% & 18 & 6.73\% & 15\\
+Persistence & 90\% & 8.51\% & 15 & 8.26\% & 17\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The relatively small PDE errors in 1985 produced narrow bands for 2000. At the $90\%$ target these covered $33/42$ individual values but only $13/21$ country pairs (Table~\ref{tab:bands}). Standard Li--Lee covered $20/21$ pairs with bands more than four times as wide. The apparent precision of the pooled point forecasts therefore did not transfer reliably across periods. With two overlapping evaluations we would not use these bands for capital calculations or extrapolate them to 2050.
+
+\section{A Historical Projection to 2050}
+\label{sec:projection}
+
+Would the fitted dynamics produce plausible age schedules if extended for more than twice the benchmark horizon? We refitted the pooled model and Li--Lee to the same 1956--2016 observations. This accommodates six complete ten-year shooting windows ending in 2016 and retains the original time origin for the neural field. The PDE starts at the observed 2016 curve. Standard Li--Lee projects from its fitted level. We exclude these refits from every preceding accuracy comparison. No data after 2016 enter the projection, which therefore omits subsequent shocks and their aftermath.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{../plots/fig7_projection_2050.png}
+\caption{Observed and projected mortality across 21 countries. Upper panels show median period life expectancy at birth. The shading spans the smallest and largest country values under the PDE. It does not quantify forecast uncertainty. Lower panels show age-specific median central rates on a logarithmic scale.}
+\label{fig:projection}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Period life expectancy and annuities under the 2016-origin projections. Ranges are country minima and maxima. Changes are medians of within-country gains since 2016. Annuities are valued at $3\%$.}
+\label{tab:projection}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Sex & Schedule & Median $e_0$ & Range (yr) & Gain (yr) & Median $a_{65}$\\
+\midrule
+Female & Observed 2016 & 83.95 & 78.49--87.12 & -- & 14.89 \\
+ & PDE 2030 & 86.38 & 80.11--90.21 & 2.47 & 15.78 \\
+ & PDE 2050 & 89.65 & 82.03--94.24 & 5.73 & 17.16 \\
+ & Li--Lee 2050 & 88.02 & 84.62--90.25 & 4.21 & 16.56 \\
+\midrule
+Male & Observed 2016 & 79.77 & 71.32--81.54 & -- & 13.19 \\
+ & PDE 2030 & 82.89 & 73.36--85.72 & 3.31 & 14.55 \\
+ & PDE 2050 & 87.32 & 75.89--91.22 & 7.66 & 16.30 \\
+ & Li--Lee 2050 & 83.97 & 79.18--85.17 & 4.40 & 14.91 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+There is a historical basis for the magnitude of the projected gains (Figure~\ref{fig:projection}). From 1982 to 2016 the median within-country increase in period life expectancy was $6.37$ years for women and $8.16$ for men. Over the next $34$ years the PDE projects gains of $5.73$ and $7.66$ years respectively, compared with $4.21$ and $4.40$ for Li--Lee. The PDE also gives a wider range of outcomes across countries (Table~\ref{tab:projection}). All $42$ populations gain life expectancy under both models by 2050.
+
+Two features warrant caution. First, the PDE projects a fall in median age-zero central rates per thousand from $2.76$ to $0.26$ for girls and $3.48$ to $0.32$ for boys. Li--Lee projects $0.62$ and $0.65$ respectively. A continuing decline in log rates can push already low rates down by an order of magnitude. Second, the PDE has no downward adjacent-age steps at ages $40$--$99$ in 2050, yet male rates fall below female rates in $45$ of $1{,}260$ country--age cells, versus eight observed in 2016 and two projected by Li--Lee in 2050. These PDE reversals occur in Switzerland (8 ages), Finland (11), the United Kingdom (11), Norway (12) and the United States (3). Female period life expectancy remains higher in every country.
+
+The aggregate trajectories are plausible continuations of historical gains, but they conceal substantial age-specific extrapolation and divergence between independently fitted sexes. We treat the exercise as a scenario for examining long-horizon behaviour. Its accuracy cannot be inferred from a 16-year retrospective evaluation.
+
+\subsection*{AI-Assisted Research Disclosure}
+
+The author used Antigravity (AGY) to develop the initial manuscript, implementation and experiments. OpenAI Codex assisted with the subsequent review, numerical checks, additional experiments and revision. The accompanying repository contains the scripts and results for this exploratory study.
+
+\begin{thebibliography}{99}
+
+\bibitem{leecarter1992}
+R.~D. Lee and L.~R. Carter.
+\newblock Modeling and forecasting U.S.\ mortality.
+\newblock \emph{Journal of the American Statistical Association}, 87(419):659--671, 1992.
+
+\bibitem{lilee2005}
+N.~Li and R.~Lee.
+\newblock Coherent mortality forecasts for a group of populations: An extension of the Lee--Carter method.
+\newblock \emph{Demography}, 42(3):575--594, 2005.
+
+\bibitem{richman2021deep}
+R.~Richman and M.~V. W\"uthrich.
+\newblock A neural network extension of the Lee--Carter model to multiple populations.
+\newblock \emph{Annals of Actuarial Science}, 15(2):346--366, 2021.
+
+\bibitem{perla2021ts}
+F.~Perla, R.~Richman, S.~Scognamiglio, and M.~V. W\"uthrich.
+\newblock Time-series forecasting of mortality rates using deep learning.
+\newblock \emph{Scandinavian Actuarial Journal}, 2021(7):572--598, 2021.
+
+\bibitem{perla2024localglm}
+F.~Perla, R.~Richman, S.~Scognamiglio, and M.~V. W\"uthrich.
+\newblock Accurate and explainable mortality forecasting with the LocalGLMnet.
+\newblock \emph{Scandinavian Actuarial Journal}, 2024(7):739--761, 2024.
+
+\end{thebibliography}
+
+\end{document}
